@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: khor-ror-management-system
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_TERM
+        value: "2/2567"
+      - key: AUTO_INIT_DB
+        value: "true"
+      - key: DB_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: khor-ror-db
+          property: connectionString
+
+databases:
+  - name: khor-ror-db
+    plan: free
+    databaseName: khor_ror_db
+    user: khor_ror_user
