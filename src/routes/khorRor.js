@@ -21,6 +21,7 @@ async function generateRequestCode(term = '2/2567') {
 router.get('/summary-stats', authenticate, async (req, res) => {
   try {
     const { role, id: userId } = req.user;
+    const { term } = req.query;
     let whereClause = 'WHERE 1=1';
     const params = [];
 
@@ -35,9 +36,16 @@ router.get('/summary-stats', authenticate, async (req, res) => {
       whereClause += ` AND stu.advisor_id = $${params.length}`;
     }
 
+    if (term && term !== 'all') {
+      params.push(term);
+      whereClause += ` AND c.term = $${params.length}`;
+    }
+
     const statusRes = await query(
       `SELECT kr.status, COUNT(*)::int AS count
        FROM khor_ror_requests kr
+       JOIN course_enrollments ce ON ce.id = kr.enrollment_id
+       JOIN courses c ON c.id = ce.course_id
        JOIN users stu ON stu.id = kr.student_id
        ${whereClause}
        GROUP BY kr.status`,
@@ -57,17 +65,31 @@ router.get('/summary-stats', authenticate, async (req, res) => {
       counts.total += row.count;
     }
 
+    const deptParams = [];
+    let deptTermCond = '';
+    if (term && term !== 'all') {
+      deptParams.push(term);
+      deptTermCond = `AND c.term = $${deptParams.length}`;
+    }
+
     const deptRes = await query(
       `SELECT d.code, d.name,
-              COUNT(kr.id)::int AS total,
-              COUNT(kr.id) FILTER (WHERE kr.status = 'pending_academic')::int AS pending,
-              COUNT(kr.id) FILTER (WHERE kr.status IN ('approved', 'remedial_in_progress'))::int AS in_progress,
-              COUNT(kr.id) FILTER (WHERE kr.status = 'completed')::int AS completed
+              COUNT(kr_f.id)::int AS total,
+              COUNT(kr_f.id) FILTER (WHERE kr_f.status = 'pending_academic')::int AS pending,
+              COUNT(kr_f.id) FILTER (WHERE kr_f.status IN ('approved', 'remedial_in_progress'))::int AS in_progress,
+              COUNT(kr_f.id) FILTER (WHERE kr_f.status = 'completed')::int AS completed
        FROM departments d
        LEFT JOIN users stu ON stu.department_id = d.id AND stu.role = 'student'
-       LEFT JOIN khor_ror_requests kr ON kr.student_id = stu.id
+       LEFT JOIN (
+         SELECT kr.id, kr.student_id, kr.status
+         FROM khor_ror_requests kr
+         JOIN course_enrollments ce ON ce.id = kr.enrollment_id
+         JOIN courses c ON c.id = ce.course_id
+         WHERE 1=1 ${deptTermCond}
+       ) kr_f ON kr_f.student_id = stu.id
        GROUP BY d.id, d.code, d.name
-       ORDER BY total DESC`
+       ORDER BY total DESC`,
+      deptParams
     );
 
     const distRes = await query(
@@ -77,6 +99,7 @@ router.get('/summary-stats', authenticate, async (req, res) => {
          COUNT(*) FILTER (WHERE ce.attendance_pct >= 75 AND ce.attendance_pct < 80)::int AS borderline_75_79
        FROM khor_ror_requests kr
        JOIN course_enrollments ce ON ce.id = kr.enrollment_id
+       JOIN courses c ON c.id = ce.course_id
        JOIN users stu ON stu.id = kr.student_id
        ${whereClause}`,
       params
@@ -96,7 +119,7 @@ router.get('/summary-stats', authenticate, async (req, res) => {
 // GET /api/v1/khor-ror
 router.get('/', authenticate, async (req, res) => {
   try {
-    const { status, term, department, search } = req.query;
+    const { status, term, department, search, page, limit } = req.query;
     const { role, id: userId } = req.user;
 
     const conditions = [];
@@ -117,7 +140,7 @@ router.get('/', authenticate, async (req, res) => {
       params.push(status);
       conditions.push(`kr.status = $${params.length}`);
     }
-    if (term) {
+    if (term && term !== 'all') {
       params.push(term);
       conditions.push(`c.term = $${params.length}`);
     }
@@ -134,6 +157,28 @@ router.get('/', authenticate, async (req, res) => {
     }
 
     const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countRes = await query(
+      `SELECT COUNT(*)::int AS total
+       FROM khor_ror_requests kr
+       JOIN course_enrollments ce ON ce.id = kr.enrollment_id
+       JOIN courses c ON c.id = ce.course_id
+       JOIN users stu ON stu.id = kr.student_id
+       LEFT JOIN departments d ON d.id = stu.department_id
+       ${whereSql}`,
+      params
+    );
+    const total = countRes.rows[0].total;
+
+    let paginationSql = '';
+    const queryParams = [...params];
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = limit ? Math.min(100, Math.max(1, parseInt(limit, 10) || 10)) : null;
+    if (limitNum) {
+      const offset = (pageNum - 1) * limitNum;
+      queryParams.push(limitNum, offset);
+      paginationSql = `LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`;
+    }
 
     const result = await query(
       `SELECT
@@ -162,11 +207,18 @@ router.get('/', authenticate, async (req, res) => {
        LEFT JOIN users app ON app.id = kr.approved_by
        LEFT JOIN remedial_petitions rp ON rp.khor_ror_id = kr.id
        ${whereSql}
-       ORDER BY kr.created_at DESC`,
-      params
+       ORDER BY kr.created_at DESC
+       ${paginationSql}`,
+      queryParams
     );
 
-    res.json({ items: result.rows, total: result.rows.length });
+    res.json({
+      items: result.rows,
+      total,
+      page: limitNum ? pageNum : 1,
+      limit: limitNum || total,
+      totalPages: limitNum ? Math.max(1, Math.ceil(total / limitNum)) : 1,
+    });
   } catch (err) {
     console.error('List khor-ror error:', err);
     res.status(500).json({ error: 'ไม่สามารถดึงรายการ ขร. ได้' });

@@ -44,13 +44,13 @@ window.KR = {
   statusBadge(status) {
     const map = {
       pending_academic: { label: 'รอฝ่ายวิชาการอนุมัติ', cls: 'bg-tertiary-fixed text-on-tertiary-fixed' },
-      approved: { label: 'ติด ขร. เป็นทางการ', cls: 'bg-error-container text-on-error-container' },
-      remedial_in_progress: { label: 'อยู่ระหว่างแก้ ขร.', cls: 'bg-primary-fixed text-on-primary-fixed' },
+      approved: { label: 'อนุมัติติด ขร.', cls: 'bg-error-container text-on-error-container' },
+      remedial_in_progress: { label: 'กำลังดำเนินการแก้ ขร.', cls: 'bg-primary-fixed text-on-primary-fixed' },
       completed: { label: 'ปลด ขร. สำเร็จ', cls: 'bg-emerald-100 text-emerald-900' },
       rejected: { label: 'ส่งกลับ / ยกเลิก', cls: 'bg-surface-container-high text-secondary' },
     };
     const info = map[status] || { label: status, cls: 'bg-surface-container text-on-surface' };
-    return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${info.cls}">${info.label}</span>`;
+    return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${info.cls}">${info.label}</span>`;
   },
 
   evalBadge(ev) {
@@ -60,7 +60,7 @@ window.KR = {
       failed: { label: 'ส่งกลับแก้ไข', cls: 'bg-error-container text-on-error-container' },
     };
     const info = map[ev] || { label: '-', cls: 'bg-surface-container text-secondary' };
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${info.cls}">${info.label}</span>`;
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${info.cls}">${info.label}</span>`;
   },
 
   formatDate(iso) {
@@ -99,4 +99,29 @@ window.KR = {
       el.classList.remove('translate-y-0', 'opacity-100');
     }, 3800);
   },
+
+  initTheme() {
+    const saved = localStorage.getItem('kr_theme');
+    const isDark = saved === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    this.syncThemeButton(isDark);
+  },
+
+  toggleTheme() {
+    const isDark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('kr_theme', isDark ? 'dark' : 'light');
+    this.syncThemeButton(isDark);
+  },
+
+  syncThemeButton(isDark) {
+    const icon = document.getElementById('themeIcon');
+    const label = document.getElementById('themeLabel');
+    if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    if (label) label.textContent = isDark ? 'โหมดสว่าง' : 'โหมดมืด';
+  },
 };
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.KR) window.KR.initTheme();
+});

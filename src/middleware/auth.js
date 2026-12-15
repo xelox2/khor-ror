@@ -22,9 +22,11 @@ async function authenticate(req, res, next) {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
+    await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT').catch(() => {});
     const result = await query(
       `SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone_number,
-              u.class_group, u.advisor_id, u.department_id,
+              u.class_group, u.parent_name, u.parent_phone, u.avatar_url,
+              u.advisor_id, u.department_id,
               d.code AS department_code, d.name AS department_name,
               adv.full_name AS advisor_name
        FROM users u

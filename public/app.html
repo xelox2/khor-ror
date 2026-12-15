@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบริหารจัดการ ขร. • Academic Governance</title>
+  <title>ระบบบริหารจัดการ ขร. • วิทยาลัยอาชีวศึกษาฉะเชิงเทรา</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -21,7 +21,7 @@
             'primary-fixed': '#dce1ff',
             'primary-fixed-dim': '#b6c4ff',
             'on-primary-fixed': '#00164e',
-            secondary: '#515f74',
+            secondary: '#475569',
             'secondary-container': '#d5e3fc',
             surface: '#f8f9ff',
             'surface-container-lowest': '#ffffff',
@@ -30,14 +30,14 @@
             'surface-container-high': '#dce9ff',
             'surface-container-highest': '#d3e4fe',
             'on-surface': '#0b1c30',
-            'on-surface-variant': '#444651',
+            'on-surface-variant': '#334155',
             error: '#ba1a1a',
             'on-error': '#ffffff',
             'error-container': '#ffdad6',
             'on-error-container': '#93000a',
             tertiary: '#442100',
             'tertiary-container': '#653400',
-            'tertiary-fixed': '#ffdcc3',
+            'tertiary-fixed': '#ffe8d6',
             'tertiary-fixed-dim': '#ffb77d',
             'on-tertiary-fixed': '#2f1500',
             'inverse-surface': '#213145',
@@ -48,10 +48,65 @@
     };
   </script>
   <style>
+    .print-only { display: none; }
+    html.dark body, html.dark .bg-surface { background-color: #0f172a !important; color: #f1f5f9 !important; }
+    html.dark header.bg-surface\/95 { background-color: rgba(15, 23, 42, 0.94) !important; border-color: #334155 !important; }
+    html.dark aside#sidebar { background-color: #131c2e !important; border-color: #334155 !important; }
+    html.dark aside#notifDrawer, html.dark #modalContent { background-color: #1e293b !important; color: #f1f5f9 !important; }
+    html.dark .bg-surface-container-lowest, html.dark .bg-white { background-color: #1e293b !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container-low, html.dark .bg-surface-container-low\/40, html.dark .bg-surface-container-low\/50 { background-color: #162033 !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container { background-color: #243247 !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container-high, html.dark .bg-surface-container-highest { background-color: #2d3d56 !important; }
+    html.dark .hover\:bg-surface-container:hover, html.dark .hover\:bg-surface-container-high:hover, html.dark .hover\:bg-surface-container-low\/50:hover, html.dark .hover\:bg-surface-container-low\/60:hover { background-color: #2b3a52 !important; }
+
+    /* Text & Icons */
+    html.dark .text-on-surface, html.dark .text-on-surface-variant { color: #f1f5f9 !important; }
+    html.dark .text-secondary { color: #94a3b8 !important; }
+    html.dark .text-primary { color: #93c5fd !important; }
+    html.dark .bg-primary { background-color: #2563eb !important; color: #ffffff !important; }
+    html.dark .bg-primary .text-on-primary, html.dark .text-on-primary { color: #ffffff !important; }
+    html.dark .bg-primary-fixed, html.dark .bg-primary-fixed\/80 { background-color: rgba(37, 99, 235, 0.25) !important; }
+    html.dark .text-on-primary-fixed, html.dark .text-primary-fixed { color: #bfdbfe !important; }
+
+    /* Error / Red */
+    html.dark .text-error { color: #fca5a5 !important; }
+    html.dark .border-error { border-color: #f87171 !important; }
+    html.dark .border-error\/40 { border-color: rgba(248, 113, 113, 0.45) !important; }
+    html.dark .bg-error { background-color: #dc2626 !important; color: #ffffff !important; }
+    html.dark .bg-error-container, html.dark .bg-error-container\/70 { background-color: rgba(153, 27, 27, 0.38) !important; }
+    html.dark .bg-error-container\/15, html.dark .bg-error-container\/10 { background-color: rgba(153, 27, 27, 0.22) !important; }
+    html.dark .text-on-error-container { color: #fecaca !important; }
+
+    /* Success / Emerald */
+    html.dark .bg-emerald-100, html.dark .bg-emerald-50 { background-color: rgba(6, 95, 70, 0.4) !important; }
+    html.dark .text-emerald-700, html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #6ee7b7 !important; }
+    html.dark .border-emerald-600 { border-color: #10b981 !important; }
+
+    /* Warning / Tertiary */
+    html.dark .bg-tertiary-fixed { background-color: rgba(154, 52, 18, 0.38) !important; }
+    html.dark .text-tertiary-container, html.dark .text-on-tertiary-fixed { color: #fdba74 !important; }
+    html.dark .border-tertiary-fixed-dim { border-color: #fb923c !important; }
+
+    /* Borders & Inputs */
+    html.dark .border-surface-container, html.dark .divide-surface-container > * + * { border-color: #334155 !important; }
+    html.dark input, html.dark select, html.dark textarea { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b !important; }
+    html.dark option { background-color: #1e293b; color: #f1f5f9; }
+    html.dark code { background-color: #0f172a !important; color: #93c5fd !important; border-color: #334155 !important; }
     @media print {
-      aside, header, .no-print { display: none !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      aside, header, .no-print, #sidebarBackdrop, #modalOverlay, #notifDrawer, #toastBox { display: none !important; }
+      .print-only { display: block !important; }
+      .print-table-only { display: block !important; }
+      .print-hide-mobile { display: none !important; }
       #mainWrapper { padding-left: 0 !important; }
-      main { padding-top: 0 !important; }
+      #appMain { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      .print-avoid-break, tr, .kpi-card { break-inside: avoid; page-break-inside: avoid; }
+      .overflow-x-auto { overflow: visible !important; }
+      table { width: 100% !important; border-collapse: collapse !important; font-size: 11px !important; }
+      th, td { border: 1px solid #cbd5e1 !important; padding: 6px 8px !important; }
+      .shadow-sm, .shadow-md, .shadow-xl { box-shadow: none !important; }
     }
   </style>
 </head>
@@ -62,45 +117,49 @@
   <!-- Sidebar -->
   <aside id="sidebar" class="fixed left-0 top-0 h-full w-72 bg-surface-container-low border-r border-surface-container z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
     <div class="flex flex-col overflow-y-auto">
-      <div class="h-16 px-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-sm">
-            <span class="material-symbols-outlined text-[20px]">account_balance</span>
+      <div class="h-16 px-4 flex items-center justify-between border-b border-surface-container/70">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+            <img id="sideLogoImg" src="/images/college-logo.png" alt="โลโก้วิทยาลัย" class="w-full h-full object-contain bg-white p-0.5 hidden"
+              onload="this.classList.remove('hidden'); document.getElementById('sideLogoFallback').classList.add('hidden');"
+              onerror="this.classList.add('hidden'); document.getElementById('sideLogoFallback').classList.remove('hidden');" />
+            <span id="sideLogoFallback" class="material-symbols-outlined text-[20px]">account_balance</span>
           </div>
-          <div class="flex flex-col">
-            <span class="text-sm font-bold text-primary leading-tight">ระบบบริหาร ขร.</span>
-            <span class="text-[11px] font-semibold text-secondary">Academic Governance</span>
+          <div class="flex flex-col min-w-0">
+            <span class="text-sm font-bold text-primary leading-tight truncate">ระบบบริหารจัดการ ขร.</span>
+            <span id="sideCollegeName" class="text-xs font-medium text-secondary truncate">วิทยาลัยอาชีวศึกษาฉะเชิงเทรา</span>
           </div>
         </div>
-        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-surface-container text-secondary">
+        <button onclick="toggleSidebar(false)" aria-label="ปิดเมนู" class="lg:hidden p-1.5 rounded-lg hover:bg-surface-container text-secondary">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
 
-      <!-- Current User Persona Card -->
-      <div class="px-3 py-2">
-        <div class="bg-surface-container-high rounded-xl p-3 flex items-center gap-3">
+      <!-- Current User Persona Card (Clickable to open Profile Settings) -->
+      <div class="px-3 py-3">
+        <button type="button" onclick="openProfileModal()" class="w-full text-left bg-surface-container-high hover:bg-surface-container-highest rounded-xl p-3 flex items-center gap-3 transition group">
           <div id="sideAvatar" class="w-10 h-10 rounded-full bg-primary text-on-primary font-bold text-sm flex items-center justify-center shrink-0">--</div>
           <div class="min-w-0 flex-1">
             <div id="sideName" class="text-xs font-bold text-on-surface truncate">กำลังโหลด...</div>
-            <div id="sideRole" class="text-[11px] font-semibold text-primary truncate">-</div>
+            <div id="sideRole" class="text-xs font-semibold text-primary truncate">-</div>
           </div>
-        </div>
+          <span class="material-symbols-outlined text-base text-secondary group-hover:text-primary" title="ตั้งค่าโปรไฟล์">manage_accounts</span>
+        </button>
       </div>
 
       <!-- Dynamic Role Navigation -->
-      <nav id="sideNav" class="flex flex-col gap-1 px-3 mt-2"></nav>
+      <nav id="sideNav" class="flex flex-col gap-1 px-3 mt-1"></nav>
     </div>
 
-    <div class="p-3 flex flex-col gap-2">
+    <div class="p-3 flex flex-col gap-2 border-t border-surface-container/70">
       <div class="p-3 bg-surface-container rounded-xl flex items-center gap-2.5 text-xs">
-        <span class="material-symbols-outlined text-primary text-lg">policy</span>
+        <span class="material-symbols-outlined text-primary text-lg shrink-0">policy</span>
         <div>
-          <div class="font-bold text-on-surface">เกณฑ์เวลาเรียน ขร.</div>
+          <div class="font-bold text-on-surface">เกณฑ์เวลาเรียน</div>
           <div class="text-secondary">ต้องเข้าเรียนไม่ต่ำกว่า 80%</div>
         </div>
       </div>
-      <button onclick="handleLogout()" class="w-full py-2.5 px-3 rounded-xl bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container text-secondary font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow-xs">
+      <button onclick="handleLogout()" class="w-full py-2.5 px-3 rounded-xl bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container text-secondary font-semibold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
         <span class="material-symbols-outlined text-base">logout</span>
         ออกจากระบบ
       </button>
@@ -110,27 +169,45 @@
   <!-- Main Wrapper -->
   <div id="mainWrapper" class="lg:pl-72 min-h-screen flex flex-col">
     <!-- Top Bar -->
-    <header class="sticky top-0 h-16 bg-surface/90 backdrop-blur-xl border-b border-surface-container z-30 flex items-center justify-between px-4 sm:px-8">
-      <div class="flex items-center gap-3 min-w-0">
-        <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl hover:bg-surface-container text-on-surface">
+    <header class="sticky top-0 h-16 bg-surface/95 backdrop-blur-xl border-b border-surface-container z-30 flex items-center justify-between gap-2 px-4 sm:px-8">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button onclick="toggleSidebar(true)" aria-label="เปิดเมนู" class="lg:hidden p-2 rounded-xl hover:bg-surface-container text-on-surface shrink-0">
           <span class="material-symbols-outlined">menu</span>
         </button>
         <div class="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-xl min-w-0">
           <span class="material-symbols-outlined text-primary text-base shrink-0">corporate_fare</span>
-          <span id="topTitle" class="text-xs font-bold text-on-surface truncate">ระบบบริหารจัดการ ขร.</span>
-          <span id="topTerm" class="hidden sm:inline text-xs text-secondary shrink-0">• ภาคเรียน 2/2567</span>
+          <span id="topTitle" class="text-xs sm:text-sm font-bold text-on-surface truncate">ระบบบริหารจัดการ ขร.</span>
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Term Selector -->
+        <div id="topTermWrapper" class="hidden items-center gap-1.5 bg-surface-container-low border border-surface-container rounded-xl px-2.5 py-1">
+          <span class="material-symbols-outlined text-primary text-base hidden sm:inline">calendar_month</span>
+          <select id="globalTermSelect" onchange="onGlobalTermChange(this.value)" class="bg-transparent text-xs font-bold text-primary focus:outline-none cursor-pointer">
+            <option value="2/2567">ภาคเรียน 2/2567</option>
+          </select>
+        </div>
+
+        <script>if (localStorage.getItem('kr_theme') === 'dark') document.documentElement.classList.add('dark');</script>
+        <button type="button" onclick="KR.toggleTheme()" title="สลับโหมดสี (สว่าง/มืด)"
+          class="p-2 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-surface-container text-secondary hover:text-on-surface transition flex items-center gap-1 text-xs font-semibold">
+          <span id="themeIcon" class="material-symbols-outlined text-xl">dark_mode</span>
+          <span id="themeLabel" class="hidden md:inline">โหมดมืด</span>
+        </button>
+
         <button onclick="openNotifications()" class="relative p-2 rounded-xl hover:bg-surface-container text-secondary hover:text-on-surface transition" title="การแจ้งเตือน">
           <span class="material-symbols-outlined text-xl">notifications</span>
           <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-error rounded-full ring-2 ring-surface"></span>
         </button>
-        <div class="hidden sm:flex flex-col text-right">
-          <span id="topUserName" class="text-xs font-bold text-on-surface">-</span>
-          <span id="topUserSub" class="text-[11px] text-secondary">-</span>
-        </div>
+
+        <button type="button" onclick="openProfileModal()" class="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-surface-container transition text-right" title="ตั้งค่าโปรไฟล์ส่วนตัว">
+          <div class="flex flex-col text-right">
+            <span id="topUserName" class="text-xs font-bold text-on-surface">-</span>
+            <span id="topUserSub" class="text-xs text-secondary">-</span>
+          </div>
+          <span class="material-symbols-outlined text-secondary text-lg">settings</span>
+        </button>
       </div>
     </header>
 
@@ -153,11 +230,11 @@
     <div class="p-4 bg-surface-container-low flex items-center justify-between border-b border-surface-container">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-primary">notifications_active</span>
-        <h3 class="font-bold text-sm text-on-surface">การแจ้งเตือนระบบ (Notification Engine)</h3>
+        <h3 class="font-bold text-sm text-on-surface">การแจ้งเตือนระบบ</h3>
       </div>
       <div class="flex items-center gap-1">
-        <button onclick="markAllRead()" class="text-xs text-primary hover:underline px-2 py-1">อ่านทั้งหมด</button>
-        <button onclick="closeNotifications()" class="p-1.5 rounded-lg hover:bg-surface-container text-secondary">
+        <button onclick="markAllRead()" class="text-xs font-semibold text-primary hover:underline px-2 py-1">อ่านทั้งหมด</button>
+        <button onclick="closeNotifications()" aria-label="ปิดการแจ้งเตือน" class="p-1.5 rounded-lg hover:bg-surface-container text-secondary">
           <span class="material-symbols-outlined text-lg">close</span>
         </button>
       </div>
@@ -166,7 +243,7 @@
   </aside>
 
   <!-- Toast -->
-  <div id="toastBox" class="fixed bottom-6 right-6 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="toastBox" class="fixed bottom-6 right-4 sm:right-6 z-50 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-[90vw]">
     <span id="toastIcon" class="material-symbols-outlined text-primary-fixed">check_circle</span>
     <span id="toastMsg" class="text-sm font-medium">ดำเนินการสำเร็จ</span>
   </div>

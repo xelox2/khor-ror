@@ -2,14 +2,60 @@
 const state = {
   user: null,
   term: '2/2567',
+  terms: ['2/2567'],
+  branding: {
+    college_name: 'วิทยาลัยอาชีวศึกษาฉะเชิงเทรา',
+    college_logo_url: '/images/college-logo.png',
+    current_term: '2/2567',
+  },
   currentView: null,
   khorRorItems: [],
+  khorRorPage: 1,
+  khorRorFilters: { status: 'all', department: 'all', search: '' },
   stats: null,
   teacherData: null,
   studentEnrollments: [],
   advisorStudents: [],
   departments: [],
+  usersList: [],
+  usersAdvisors: [],
+  usersPage: 1,
+  usersFilters: { search: '', role: 'all' },
 };
+
+function renderPagination(currentPage, totalPages, totalItems, onPageFnName) {
+  if (totalItems === 0) return '';
+  const pages = [];
+  const start = Math.max(1, currentPage - 2);
+  const end = Math.min(totalPages, currentPage + 2);
+  for (let i = start; i <= end; i++) pages.push(i);
+
+  return `
+    <div class="no-print px-4 py-3.5 border-t border-surface-container bg-surface-container-low/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div class="text-secondary font-medium">
+        แสดงหน้า <strong class="text-on-surface">${currentPage}</strong> จาก <strong class="text-on-surface">${totalPages}</strong> (ทั้งหมด ${totalItems} รายการ)
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap justify-center">
+        <button onclick="${onPageFnName}(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}
+          class="px-3 py-1.5 rounded-lg border border-surface-container bg-white text-on-surface font-semibold hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1">
+          <span class="material-symbols-outlined text-base">chevron_left</span> ก่อนหน้า
+        </button>
+        ${start > 1 ? `<button onclick="${onPageFnName}(1)" class="px-2.5 py-1.5 rounded-lg border border-surface-container bg-white hover:bg-surface-container font-semibold">1</button>${start > 2 ? '<span class="px-1 text-secondary">...</span>' : ''}` : ''}
+        ${pages.map((p) => `
+          <button onclick="${onPageFnName}(${p})"
+            class="px-3 py-1.5 rounded-lg font-bold transition ${p === currentPage ? 'bg-primary text-on-primary shadow-sm' : 'border border-surface-container bg-white text-on-surface hover:bg-surface-container'}">
+            ${p}
+          </button>
+        `).join('')}
+        ${end < totalPages ? `${end < totalPages - 1 ? '<span class="px-1 text-secondary">...</span>' : ''}<button onclick="${onPageFnName}(${totalPages})" class="px-2.5 py-1.5 rounded-lg border border-surface-container bg-white hover:bg-surface-container font-semibold">${totalPages}</button>` : ''}
+        <button onclick="${onPageFnName}(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}
+          class="px-3 py-1.5 rounded-lg border border-surface-container bg-white text-on-surface font-semibold hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1">
+          ถัดไป <span class="material-symbols-outlined text-base">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
 
 function toggleSidebar(open) {
   const sb = document.getElementById('sidebar');
@@ -85,24 +131,61 @@ async function markAllRead() {
 // ============================================================
 // BOOTSTRAP
 // ============================================================
+function applyBrandingUI(branding) {
+  state.branding = { ...state.branding, ...branding };
+  const nameEl = document.getElementById('sideCollegeName');
+  if (nameEl) nameEl.textContent = state.branding.college_name;
+  const logoImg = document.getElementById('sideLogoImg');
+  if (logoImg && state.branding.college_logo_url) {
+    logoImg.src = state.branding.college_logo_url;
+  }
+}
+
+function updateUserHeaderUI() {
+  const sideAv = document.getElementById('sideAvatar');
+  if (sideAv) {
+    if (state.user.avatar_url) {
+      sideAv.innerHTML = `<img src="${KR.escapeHtml(state.user.avatar_url)}" alt="รูปโปรไฟล์" class="w-full h-full object-cover rounded-full" onerror="this.parentElement.textContent='${KR.escapeHtml(KR.initials(state.user.full_name))}'" />`;
+    } else {
+      sideAv.textContent = KR.initials(state.user.full_name);
+    }
+  }
+  document.getElementById('sideName').textContent = state.user.full_name;
+  document.getElementById('sideRole').textContent = KR.roleLabel(state.user.role);
+  document.getElementById('topUserName').textContent = state.user.full_name;
+  document.getElementById('topUserSub').textContent = `${state.user.username} • ${KR.roleLabel(state.user.role)}`;
+}
+
 async function initApp() {
   try {
-    const me = await KR.api('/auth/me');
-    state.user = me.user;
-    state.term = me.term || '2/2567';
+    const [me, branding, termsRes, deptRes] = await Promise.all([
+      KR.api('/auth/me'),
+      KR.api('/public/branding').catch(() => state.branding),
+      KR.api('/terms').catch(() => ({ terms: ['2/2567'], current_term: '2/2567' })),
+      KR.api('/departments'),
+    ]);
 
-    document.getElementById('sideAvatar').textContent = KR.initials(state.user.full_name);
-    document.getElementById('sideName').textContent = state.user.full_name;
-    document.getElementById('sideRole').textContent = KR.roleLabel(state.user.role);
-    document.getElementById('topUserName').textContent = state.user.full_name;
-    document.getElementById('topUserSub').textContent = `${state.user.username} • ${KR.roleLabel(state.user.role)}`;
-    document.getElementById('topTerm').textContent = `• ภาคเรียนที่ ${state.term}`;
+    state.user = me.user;
+    state.terms = termsRes.terms || ['2/2567'];
+    state.term = termsRes.current_term || me.term || '2/2567';
+    state.departments = deptRes.departments || [];
+
+    applyBrandingUI(branding);
+    updateUserHeaderUI();
+
+    const termWrap = document.getElementById('topTermWrapper');
+    const termSel = document.getElementById('globalTermSelect');
+    if (termWrap && termSel) {
+      const termOptions = state.terms.map((t) => `<option value="${KR.escapeHtml(t)}" ${t === state.term ? 'selected' : ''}>ภาคเรียน ${KR.escapeHtml(t)}</option>`).join('');
+      const allOpt = state.user.role === 'academic' ? `<option value="all" ${state.term === 'all' ? 'selected' : ''}>ทุกภาคเรียน</option>` : '';
+      termSel.innerHTML = termOptions + allOpt;
+      termWrap.classList.remove('hidden');
+      termWrap.classList.add('flex');
+    }
+
     if (me.unread_notifications > 0) {
       document.getElementById('notifDot').classList.remove('hidden');
     }
-
-    const deptRes = await KR.api('/departments');
-    state.departments = deptRes.departments || [];
 
     buildNavigation();
 
@@ -118,15 +201,24 @@ async function initApp() {
   }
 }
 
+function onGlobalTermChange(newTerm) {
+  state.term = newTerm;
+  state.khorRorPage = 1;
+  if (state.currentView) {
+    navigateTo(state.currentView);
+  }
+}
+
 function buildNavigation() {
   const navConfig = {
     academic: [
-      { id: 'academic-overview', icon: 'dashboard', label: 'แดชบอร์ดฝ่ายวิชาการ & อนุมัติ ขร.' },
-      { id: 'academic-clearance', icon: 'verified', label: 'อนุมัติปลด ขร. (ทะเบียนกลาง)' },
-      { id: 'academic-users', icon: 'person_add', label: 'จัดการผู้ใช้งาน / เพิ่มสมาชิก' },
+      { id: 'academic-overview', icon: 'dashboard', label: 'ภาพรวมและอนุมัติ ขร.' },
+      { id: 'academic-clearance', icon: 'verified', label: 'อนุมัติปลด ขร.' },
+      { id: 'academic-users', icon: 'manage_accounts', label: 'จัดการผู้ใช้งาน' },
+      { id: 'academic-settings', icon: 'account_balance', label: 'ตั้งค่าวิทยาลัย / โลโก้' },
     ],
     teacher: [
-      { id: 'teacher-courses', icon: 'checklist', label: 'เช็คเวลาเรียน & เสนอติด ขร. (ขร.01)' },
+      { id: 'teacher-courses', icon: 'checklist', label: 'เช็คเวลาเรียน & เสนอติด ขร.' },
       { id: 'teacher-remedial', icon: 'assignment_turned_in', label: 'มอบหมาย & ประเมินงานแก้ ขร.' },
     ],
     student: [
@@ -164,9 +256,10 @@ async function navigateTo(viewId) {
   main.innerHTML = '<div class="flex items-center justify-center py-20 text-secondary gap-2"><span class="material-symbols-outlined animate-spin">progress_activity</span><span>กำลังโหลดข้อมูล...</span></div>';
 
   try {
-    if (viewId === 'academic-overview') await renderAcademicOverview();
+    if (viewId === 'academic-overview') await renderAcademicOverview(state.khorRorFilters, state.khorRorPage);
     else if (viewId === 'academic-clearance') await renderAcademicClearance();
-    else if (viewId === 'academic-users') await renderAcademicUsers();
+    else if (viewId === 'academic-users') await renderAcademicUsers(state.usersFilters, state.usersPage);
+    else if (viewId === 'academic-settings') await renderAcademicSettings();
     else if (viewId === 'teacher-courses') await renderTeacherCourses();
     else if (viewId === 'teacher-remedial') await renderTeacherRemedial();
     else if (viewId === 'student-dashboard') await renderStudentDashboard();
@@ -178,60 +271,281 @@ async function navigateTo(viewId) {
 }
 
 // ============================================================
+// PROFILE SETTINGS (ALL ROLES)
+// ============================================================
+function openProfileModal() {
+  const u = state.user;
+  const isStudent = u.role === 'student';
+  const avatarHtml = u.avatar_url
+    ? `<img id="profileAvatarPreview" src="${KR.escapeHtml(u.avatar_url)}" alt="รูปโปรไฟล์" class="w-full h-full object-cover" />`
+    : `<img id="profileAvatarPreview" src="" alt="รูปโปรไฟล์" class="w-full h-full object-cover hidden" /><span id="profileAvatarFallback">${KR.initials(u.full_name)}</span>`;
+
+  openModal(`
+    <form onsubmit="submitProfileUpdate(event)" class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-surface-container pb-3">
+        <div>
+          <h3 class="font-bold text-base text-on-surface">ตั้งค่าโปรไฟล์ส่วนตัว</h3>
+          <p class="text-xs text-secondary">${KR.escapeHtml(u.username)} • ${KR.roleLabel(u.role)}</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-surface-container text-secondary">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-4 p-3.5 rounded-xl bg-surface-container-low">
+        <div class="w-16 h-16 rounded-full bg-primary text-on-primary font-bold text-lg flex items-center justify-center overflow-hidden shrink-0">
+          ${avatarHtml}
+        </div>
+        <div class="flex-1 text-xs">
+          <div class="font-bold text-on-surface mb-1">อัปโหลดรูปโปรไฟล์</div>
+          <p class="text-secondary mb-2">รองรับไฟล์ PNG หรือ JPG</p>
+          <input type="file" name="avatar" accept="image/png,image/jpeg" onchange="previewProfileAvatar(this)"
+            class="block w-full text-xs text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-on-primary hover:file:bg-primary-container cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="sm:col-span-2">
+          <label class="font-bold block mb-1">ชื่อ-นามสกุล *</label>
+          <input name="full_name" required value="${KR.escapeHtml(u.full_name)}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">เบอร์โทรศัพท์</label>
+          <input name="phone_number" value="${KR.escapeHtml(u.phone_number || '')}" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">อีเมล</label>
+          <input name="email" type="email" value="${KR.escapeHtml(u.email || '')}" placeholder="name@example.com" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        ${isStudent ? `
+          <div>
+            <label class="font-bold block mb-1">ชื่อผู้ปกครอง</label>
+            <input name="parent_name" value="${KR.escapeHtml(u.parent_name || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">เบอร์โทรผู้ปกครอง</label>
+            <input name="parent_phone" value="${KR.escapeHtml(u.parent_phone || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="border-t border-surface-container pt-3">
+        <div class="text-xs font-bold text-primary mb-2">เปลี่ยนรหัสผ่าน (เว้นว่างไว้หากไม่ต้องการเปลี่ยน)</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="font-bold block mb-1">รหัสผ่านเดิม</label>
+            <input name="current_password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านเดิม" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+            <input name="new_password" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่านใหม่" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-surface-container text-secondary text-xs font-bold">ยกเลิก</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container">บันทึกโปรไฟล์</button>
+      </div>
+    </form>
+  `);
+}
+
+function previewProfileAvatar(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = document.getElementById('profileAvatarPreview');
+      const fb = document.getElementById('profileAvatarFallback');
+      if (img) {
+        img.src = ev.target.result;
+        img.classList.remove('hidden');
+      }
+      if (fb) fb.classList.add('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+async function submitProfileUpdate(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await KR.api('/auth/profile', { method: 'PATCH', body: fd });
+    state.user = res.user;
+    updateUserHeaderUI();
+    closeModal();
+    KR.toast(res.message);
+  } catch (err) {
+    KR.toast(err.message, 'error');
+  }
+}
+
+// ============================================================
+// ACADEMIC SETTINGS (COLLEGE LOGO & NAME)
+// ============================================================
+async function renderAcademicSettings() {
+  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: ตั้งค่าวิทยาลัยและรูปภาพโลโก้';
+  const branding = await KR.api('/public/branding');
+  applyBrandingUI(branding);
+
+  document.getElementById('appMain').innerHTML = `
+    <div class="flex flex-col gap-6 max-w-3xl">
+      <div>
+        <h1 class="text-2xl font-bold text-on-surface">ตั้งค่าข้อมูลวิทยาลัยและโลโก้</h1>
+        <p class="text-xs sm:text-sm text-secondary mt-1">กำหนดชื่อสถานศึกษา ภาคเรียนเริ่มต้น และอัปโหลดรูปภาพโลโก้วิทยาลัยเพื่อแสดงในหน้าเข้าสู่ระบบ แถบเมนู และหัวกระดาษรายงานสรุป</p>
+      </div>
+
+      <form onsubmit="submitAcademicSettings(event)" class="bg-surface-container-lowest rounded-2xl p-6 shadow-sm border border-surface-container flex flex-col gap-5">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-xl bg-surface-container-low">
+          <div class="w-20 h-20 rounded-2xl bg-white border border-surface-container flex items-center justify-center overflow-hidden shrink-0">
+            <img id="settingsLogoPreview" src="${KR.escapeHtml(branding.college_logo_url || '/images/college-logo.png')}" alt="โลโก้วิทยาลัย"
+              class="w-full h-full object-contain p-1"
+              onerror="this.classList.add('hidden'); document.getElementById('settingsLogoFallback').classList.remove('hidden');" />
+            <span id="settingsLogoFallback" class="material-symbols-outlined text-4xl text-primary hidden">account_balance</span>
+          </div>
+          <div class="flex-1 text-xs">
+            <div class="font-bold text-on-surface text-sm mb-1">รูปภาพโลโก้วิทยาลัย</div>
+            <p class="text-secondary mb-2">รองรับไฟล์ PNG หรือ JPG (แนะนำพื้นหลังโปร่งใสหรือสีขาว) หรือวางไฟล์ไว้ที่ <code class="px-1.5 py-0.5 rounded bg-white border text-primary">public/images/college-logo.png</code></p>
+            <input type="file" name="logo" accept="image/png,image/jpeg" onchange="previewCollegeLogo(this)"
+              class="block w-full text-xs text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-on-primary hover:file:bg-primary-container cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label class="font-bold block mb-1.5">ชื่อวิทยาลัย / สถานศึกษา *</label>
+            <input name="college_name" required value="${KR.escapeHtml(branding.college_name || 'วิทยาลัยอาชีวศึกษาฉะเชิงเทรา')}"
+              class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-sm" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1.5">ภาคเรียนปัจจุบัน *</label>
+            <input name="current_term" required value="${KR.escapeHtml(branding.current_term || '2/2567')}" placeholder="เช่น 2/2567"
+              class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-base">save</span> บันทึกการตั้งค่า
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function previewCollegeLogo(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = document.getElementById('settingsLogoPreview');
+      const fb = document.getElementById('settingsLogoFallback');
+      img.src = ev.target.result;
+      img.classList.remove('hidden');
+      if (fb) fb.classList.add('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+async function submitAcademicSettings(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await KR.api('/admin/settings', { method: 'PATCH', body: fd });
+    applyBrandingUI(res.settings);
+    KR.toast(res.message);
+    renderAcademicSettings();
+  } catch (err) {
+    KR.toast(err.message, 'error');
+  }
+}
+
+// ============================================================
 // 1. ACADEMIC ROLE VIEWS
 // ============================================================
-async function renderAcademicOverview(filters = {}) {
-  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: แดชบอร์ดภาพรวมและพิจารณาอนุมัติ ขร.';
-  const qs = new URLSearchParams();
-  if (filters.status && filters.status !== 'all') qs.set('status', filters.status);
-  if (filters.department && filters.department !== 'all') qs.set('department', filters.department);
-  if (filters.search) qs.set('search', filters.search);
+async function renderAcademicOverview(filters = state.khorRorFilters, page = 1) {
+  state.khorRorFilters = { status: 'all', department: 'all', search: '', ...filters };
+  state.khorRorPage = Math.max(1, page);
+  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: ภาพรวมและพิจารณาอนุมัติ ขร.';
+
+  const statsQs = new URLSearchParams();
+  if (state.term && state.term !== 'all') statsQs.set('term', state.term);
+
+  const listQs = new URLSearchParams();
+  if (state.term && state.term !== 'all') listQs.set('term', state.term);
+  if (state.khorRorFilters.status && state.khorRorFilters.status !== 'all') listQs.set('status', state.khorRorFilters.status);
+  if (state.khorRorFilters.department && state.khorRorFilters.department !== 'all') listQs.set('department', state.khorRorFilters.department);
+  if (state.khorRorFilters.search) listQs.set('search', state.khorRorFilters.search);
+  listQs.set('page', String(state.khorRorPage));
+  listQs.set('limit', '10');
 
   const [stats, list] = await Promise.all([
-    KR.api('/khor-ror/summary-stats'),
-    KR.api(`/khor-ror?${qs.toString()}`),
+    KR.api(`/khor-ror/summary-stats?${statsQs.toString()}`),
+    KR.api(`/khor-ror?${listQs.toString()}`),
   ]);
   state.stats = stats;
   state.khorRorItems = list.items;
 
   const c = stats.counts;
   const dist = stats.attendance_distribution || {};
+  const termText = state.term === 'all' ? 'ทุกภาคเรียน' : `ภาคเรียนที่ ${state.term}`;
   const main = document.getElementById('appMain');
 
   main.innerHTML = `
     <div class="flex flex-col gap-6">
+      <!-- Official Print Report Header (Visible only when printing) -->
+      <div class="print-only border-b-2 border-slate-800 pb-4 mb-2">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img src="${KR.escapeHtml(state.branding.college_logo_url || '/images/college-logo.png')}" alt="โลโก้วิทยาลัย"
+              class="w-16 h-16 object-contain" onerror="this.style.display='none'" />
+            <div>
+              <div class="text-lg font-bold text-slate-900">${KR.escapeHtml(state.branding.college_name)}</div>
+              <div class="text-sm font-bold text-slate-800">รายงานสรุปผลการพิจารณาผู้ไม่มีสิทธิ์สอบ (ขร.)</div>
+              <div class="text-xs text-slate-600">ประจำ${KR.escapeHtml(termText)} • พิมพ์เมื่อ ${KR.formatDate(new Date().toISOString())}</div>
+            </div>
+          </div>
+          <div class="text-right text-xs text-slate-600">
+            <div>ผู้พิมพ์รายงาน: ${KR.escapeHtml(state.user.full_name)}</div>
+            <div>งานทะเบียนและวัดผล ฝ่ายวิชาการ</div>
+          </div>
+        </div>
+      </div>
+
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-on-surface">ฝ่ายวิชาการ: แดชบอร์ดภาพรวมและพิจารณาอนุมัติ ขร.</h1>
-          <p class="text-xs text-secondary mt-0.5">ตรวจสอบสถิติเวลาเรียน อนุมัติสถานะติด ขร. อย่างเป็นทางการ และติดตามกระบวนการแก้ไข</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-on-surface">ภาพรวมและพิจารณาอนุมัติ ขร. (${KR.escapeHtml(termText)})</h1>
+          <p class="text-xs sm:text-sm text-secondary mt-0.5">ตรวจสอบสถิติเวลาเรียน อนุมัติสถานะติด ขร. และติดตามการแก้ไข</p>
         </div>
-        <button onclick="window.print()" class="no-print self-start px-4 py-2 rounded-xl bg-surface-container-high text-primary text-xs font-bold hover:bg-surface-container-highest flex items-center gap-1.5">
+        <button onclick="printSummaryReport()" class="no-print self-start px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container flex items-center gap-1.5 shadow-sm">
           <span class="material-symbols-outlined text-base">print</span> พิมพ์รายงานสรุป
         </button>
       </div>
 
       <!-- KPI Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border-b-4 border-primary">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="kpi-card bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border-b-4 border-primary">
           <div class="text-xs font-bold text-secondary">รายการ ขร. ทั้งหมด</div>
-          <div class="text-3xl font-bold text-on-surface mt-2">${c.total} <span class="text-xs font-normal text-secondary">รายการ</span></div>
+          <div class="text-2xl sm:text-3xl font-bold text-on-surface mt-2">${c.total} <span class="text-xs font-normal text-secondary">รายการ</span></div>
         </div>
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border-b-4 border-error">
+        <div class="kpi-card bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border-b-4 border-error">
           <div class="text-xs font-bold text-error">รอฝ่ายวิชาการตรวจสอบ</div>
-          <div class="text-3xl font-bold text-error mt-2">${c.pending_academic} <span class="text-xs font-normal text-secondary">รายการ</span></div>
+          <div class="text-2xl sm:text-3xl font-bold text-error mt-2">${c.pending_academic} <span class="text-xs font-normal text-secondary">รายการ</span></div>
         </div>
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border-b-4 border-tertiary-fixed-dim">
+        <div class="kpi-card bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border-b-4 border-tertiary-fixed-dim">
           <div class="text-xs font-bold text-tertiary-container">ติด ขร. / กำลังแก้ ขร.</div>
-          <div class="text-3xl font-bold text-tertiary-container mt-2">${c.approved + c.remedial_in_progress} <span class="text-xs font-normal text-secondary">รายการ</span></div>
+          <div class="text-2xl sm:text-3xl font-bold text-tertiary-container mt-2">${c.approved + c.remedial_in_progress} <span class="text-xs font-normal text-secondary">รายการ</span></div>
         </div>
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border-b-4 border-emerald-600">
-          <div class="text-xs font-bold text-emerald-800">ปลด ขร. สมบูรณ์แล้ว</div>
-          <div class="text-3xl font-bold text-emerald-700 mt-2">${c.completed} <span class="text-xs font-normal text-secondary">รายการ</span></div>
+        <div class="kpi-card bg-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border-b-4 border-emerald-600">
+          <div class="text-xs font-bold text-emerald-800">ปลด ขร. สำเร็จแล้ว</div>
+          <div class="text-2xl sm:text-3xl font-bold text-emerald-700 mt-2">${c.completed} <span class="text-xs font-normal text-secondary">รายการ</span></div>
         </div>
       </div>
 
       <!-- Analytics Row -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 print-avoid-break">
         <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-5 shadow-sm">
           <h2 class="text-sm font-bold text-on-surface mb-4 flex items-center gap-1.5">
             <span class="material-symbols-outlined text-primary text-lg">domain_verification</span>
@@ -259,56 +573,92 @@ async function renderAcademicOverview(filters = {}) {
           <div>
             <h2 class="text-sm font-bold text-on-surface mb-3 flex items-center gap-1.5">
               <span class="material-symbols-outlined text-primary text-lg">donut_large</span>
-              การกระจายตัวเวลาเรียนกลุ่มเสี่ยง
+              สรุปช่วงเวลาเรียนของผู้มีสิทธิ์ติด ขร.
             </h2>
             <div class="space-y-3 text-xs">
-              <div class="p-3 rounded-xl bg-error-container/50 flex items-center justify-between">
-                <span class="font-bold text-error">ต่ำกว่า 60% (วิกฤติหนัก)</span>
-                <span class="text-sm font-bold text-error">${dist.critical_under_60 || 0} รายการ</span>
+              <div class="p-3 rounded-xl bg-error-container/70 flex items-center justify-between">
+                <span class="font-bold text-on-error-container">ต่ำกว่า 60% (ต้องติดตามเร่งด่วน)</span>
+                <span class="text-sm font-bold text-on-error-container">${dist.critical_under_60 || 0} รายการ</span>
               </div>
-              <div class="p-3 rounded-xl bg-tertiary-fixed/60 flex items-center justify-between">
-                <span class="font-bold text-on-tertiary-fixed">60% – 74.9% (แก้ตัวได้)</span>
+              <div class="p-3 rounded-xl bg-tertiary-fixed flex items-center justify-between">
+                <span class="font-bold text-on-tertiary-fixed">60% – 74.9% (ต่ำกว่าเกณฑ์)</span>
                 <span class="text-sm font-bold text-on-tertiary-fixed">${dist.mid_60_74 || 0} รายการ</span>
               </div>
-              <div class="p-3 rounded-xl bg-primary-fixed/60 flex items-center justify-between">
-                <span class="font-bold text-primary">75% – 79.9% (ก้ำกึ่ง)</span>
-                <span class="text-sm font-bold text-primary">${dist.borderline_75_79 || 0} รายการ</span>
+              <div class="p-3 rounded-xl bg-primary-fixed/80 flex items-center justify-between">
+                <span class="font-bold text-on-primary-fixed">75% – 79.9% (ใกล้เกณฑ์ 80%)</span>
+                <span class="text-sm font-bold text-on-primary-fixed">${dist.borderline_75_79 || 0} รายการ</span>
               </div>
             </div>
           </div>
-          <p class="text-[11px] text-secondary mt-3">เกณฑ์ปกติ: นักศึกษาต้องมีเวลาเรียนไม่น้อยกว่า 80.0% ของคาบเรียนทั้งหมด</p>
+          <p class="text-xs text-secondary mt-3">เกณฑ์ปกติ: นักศึกษาต้องมีเวลาเรียนไม่น้อยกว่า 80% ของคาบเรียนทั้งหมด</p>
         </div>
       </div>
 
       <!-- Requests Queue Table -->
       <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
-        <div class="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-surface-container">
+        <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-surface-container">
           <div>
-            <h2 class="text-base font-bold text-on-surface">รายการคำร้อง ขร. ทั้งหมด</h2>
-            <p class="text-xs text-secondary">คลิกปุ่มอนุมัติ/ปฏิเสธ เพื่อพิจารณาคำร้องที่รอตรวจสอบ</p>
+            <h2 class="text-base font-bold text-on-surface">รายการคำร้อง ขร. (${list.total} รายการ)</h2>
+            <p class="text-xs text-secondary">คลิกปุ่มอนุมัติหรือส่งกลับ เพื่อพิจารณาคำร้องที่รอตรวจสอบ</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
-            <input id="acSearch" value="${KR.escapeHtml(filters.search || '')}" placeholder="ค้นหารหัส, ชื่อ, วิชา..."
-              class="px-3 py-1.5 rounded-xl bg-surface-container-low text-xs focus:outline-none focus:ring-2 focus:ring-primary/30" />
-            <select id="acStatus" class="px-3 py-1.5 rounded-xl bg-surface-container-low text-xs font-semibold">
+            <input id="acSearch" value="${KR.escapeHtml(state.khorRorFilters.search || '')}" placeholder="ค้นหารหัส, ชื่อ, วิชา..."
+              onkeydown="if(event.key==='Enter') applyAcademicFilter()"
+              class="w-full sm:w-44 px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            <select id="acStatus" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs font-semibold">
               <option value="all">ทุกสถานะ</option>
-              <option value="pending_academic" ${filters.status === 'pending_academic' ? 'selected' : ''}>รอตรวจสอบ</option>
-              <option value="approved" ${filters.status === 'approved' ? 'selected' : ''}>ติด ขร. เป็นทางการ</option>
-              <option value="remedial_in_progress" ${filters.status === 'remedial_in_progress' ? 'selected' : ''}>อยู่ระหว่างแก้ ขร.</option>
-              <option value="completed" ${filters.status === 'completed' ? 'selected' : ''}>ปลด ขร. แล้ว</option>
-              <option value="rejected" ${filters.status === 'rejected' ? 'selected' : ''}>ส่งกลับ/ยกเลิก</option>
+              <option value="pending_academic" ${state.khorRorFilters.status === 'pending_academic' ? 'selected' : ''}>รอตรวจสอบ</option>
+              <option value="approved" ${state.khorRorFilters.status === 'approved' ? 'selected' : ''}>อนุมัติติด ขร.</option>
+              <option value="remedial_in_progress" ${state.khorRorFilters.status === 'remedial_in_progress' ? 'selected' : ''}>กำลังแก้ ขร.</option>
+              <option value="completed" ${state.khorRorFilters.status === 'completed' ? 'selected' : ''}>ปลด ขร. แล้ว</option>
+              <option value="rejected" ${state.khorRorFilters.status === 'rejected' ? 'selected' : ''}>ส่งกลับ/ยกเลิก</option>
             </select>
-            <select id="acDept" class="px-3 py-1.5 rounded-xl bg-surface-container-low text-xs font-semibold">
+            <select id="acDept" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs font-semibold">
               <option value="all">ทุกสาขาวิชา</option>
-              ${state.departments.map((d) => `<option value="${d.code}" ${filters.department === d.code ? 'selected' : ''}>${KR.escapeHtml(d.name)}</option>`).join('')}
+              ${state.departments.map((d) => `<option value="${d.code}" ${state.khorRorFilters.department === d.code ? 'selected' : ''}>${KR.escapeHtml(d.name)}</option>`).join('')}
             </select>
-            <button onclick="applyAcademicFilter()" class="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold">กรอง</button>
+            <button onclick="applyAcademicFilter()" class="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container">ค้นหา / กรอง</button>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <!-- Mobile Card View -->
+        <div class="md:hidden print-hide-mobile divide-y divide-surface-container">
+          ${list.items.length === 0
+            ? '<div class="py-10 text-center text-xs text-secondary">ไม่พบรายการที่ตรงเงื่อนไข</div>'
+            : list.items.map((item) => `
+              <div class="p-4 flex flex-col gap-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-mono text-xs font-bold text-primary">${KR.escapeHtml(item.request_code)}</div>
+                    <div class="text-sm font-bold text-on-surface mt-0.5">${KR.escapeHtml(item.student_name)}</div>
+                    <div class="text-xs text-secondary">${KR.escapeHtml(item.student_code)} • ${KR.escapeHtml(item.department_code || '-')}</div>
+                  </div>
+                  ${KR.statusBadge(item.status)}
+                </div>
+                <div class="bg-surface-container-low rounded-xl p-2.5 text-xs flex flex-col gap-1">
+                  <div class="font-semibold text-on-surface">${KR.escapeHtml(item.course_code)} ${KR.escapeHtml(item.course_name)}</div>
+                  <div class="flex items-center justify-between text-secondary">
+                    <span>เวลาเรียน: <strong class="text-error">${item.reported_attendance_pct}%</strong> (ขาด ${item.missed_periods}/${item.total_periods} คาบ)</span>
+                    <span>ผู้เสนอ: ${KR.escapeHtml(item.teacher_name)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <button onclick="viewKhorRorDetail('${item.id}')" class="px-3 py-1.5 rounded-lg bg-surface-container text-primary text-xs font-bold flex items-center gap-1">
+                    <span class="material-symbols-outlined text-base">visibility</span> รายละเอียด
+                  </button>
+                  ${item.status === 'pending_academic' ? `
+                    <button onclick="openAcademicReviewModal('${item.id}', 'approved')" class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-bold">อนุมัติ ขร.</button>
+                    <button onclick="openAcademicReviewModal('${item.id}', 'rejected')" class="px-3 py-1.5 rounded-lg bg-error-container text-on-error-container text-xs font-bold">ส่งกลับ</button>
+                  ` : ''}
+                </div>
+              </div>
+            `).join('')}
+        </div>
+
+        <!-- Desktop Table View (also used for print) -->
+        <div class="hidden md:block print-table-only overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-surface-container-low text-secondary uppercase text-[11px]">
+            <thead class="bg-surface-container-low text-secondary uppercase text-xs">
               <tr>
                 <th class="py-3 px-4">รหัสคำร้อง</th>
                 <th class="py-3 px-4">นักศึกษา</th>
@@ -316,51 +666,98 @@ async function renderAcademicOverview(filters = {}) {
                 <th class="py-3 px-4">เวลาเรียน</th>
                 <th class="py-3 px-4">ผู้เสนอ</th>
                 <th class="py-3 px-4">สถานะ</th>
-                <th class="py-3 px-4 text-right">การจัดการ</th>
+                <th class="py-3 px-4 text-right no-print">การจัดการ</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container">
+            <tbody id="acPrintTableBody" class="divide-y divide-surface-container">
               ${list.items.length === 0
                 ? '<tr><td colspan="7" class="py-8 text-center text-secondary">ไม่พบรายการที่ตรงเงื่อนไข</td></tr>'
-                : list.items.map((item) => `
-                  <tr class="hover:bg-surface-container-low/50">
-                    <td class="py-3 px-4 font-mono font-bold text-primary">
-                      ${KR.escapeHtml(item.request_code)}
-                      <div class="text-[11px] font-sans font-normal text-secondary">${KR.formatDate(item.created_at)}</div>
-                    </td>
-                    <td class="py-3 px-4">
-                      <div class="font-bold text-on-surface">${KR.escapeHtml(item.student_name)}</div>
-                      <div class="text-[11px] text-secondary">${KR.escapeHtml(item.student_code)} • ${KR.escapeHtml(item.department_code || '')}</div>
-                    </td>
-                    <td class="py-3 px-4">
-                      <div class="font-semibold">${KR.escapeHtml(item.course_code)} ${KR.escapeHtml(item.course_name)}</div>
-                      <div class="text-[11px] text-secondary truncate max-w-[200px]">${KR.escapeHtml(item.teacher_remarks || '')}</div>
-                    </td>
-                    <td class="py-3 px-4">
-                      <span class="font-bold text-error">${item.reported_attendance_pct}%</span>
-                      <span class="text-[11px] text-secondary block">ขาด ${item.missed_periods}/${item.total_periods} คาบ</span>
-                    </td>
-                    <td class="py-3 px-4">${KR.escapeHtml(item.teacher_name)}</td>
-                    <td class="py-3 px-4">${KR.statusBadge(item.status)}</td>
-                    <td class="py-3 px-4 text-right">
-                      <div class="inline-flex items-center gap-1">
-                        <button onclick="viewKhorRorDetail('${item.id}')" class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary" title="ดูรายละเอียด">
-                          <span class="material-symbols-outlined text-base">visibility</span>
-                        </button>
-                        ${item.status === 'pending_academic' ? `
-                          <button onclick="openAcademicReviewModal('${item.id}', 'approved')" class="px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold hover:bg-primary-container">อนุมัติ ขร.</button>
-                          <button onclick="openAcademicReviewModal('${item.id}', 'rejected')" class="px-2.5 py-1 rounded-lg bg-error-container text-on-error-container text-[11px] font-bold hover:bg-error hover:text-on-error">ส่งกลับ</button>
-                        ` : ''}
-                      </div>
-                    </td>
-                  </tr>
-                `).join('')}
+                : list.items.map((item) => renderKhorRorRowHtml(item)).join('')}
             </tbody>
           </table>
+        </div>
+
+        ${renderPagination(list.page, list.totalPages, list.total, 'goToKhorRorPage')}
+      </div>
+
+      <!-- Official Print Signature Footer (Visible only when printing) -->
+      <div class="print-only mt-8 pt-6 print-avoid-break">
+        <div class="grid grid-cols-2 gap-12 text-xs text-center text-slate-800">
+          <div>
+            <div class="mb-10">ลงชื่อ ....................................................... ผู้จัดทำรายงาน</div>
+            <div>( ${KR.escapeHtml(state.user.full_name)} )</div>
+            <div class="text-slate-600 mt-0.5">เจ้าหน้าที่ฝ่ายวิชาการ</div>
+          </div>
+          <div>
+            <div class="mb-10">ลงชื่อ ....................................................... ผู้อนุมัติ</div>
+            <div>( ....................................................... )</div>
+            <div class="text-slate-600 mt-0.5">หัวหน้างานทะเบียนและวัดผล / รองผู้อำนวยการฝ่ายวิชาการ</div>
+          </div>
         </div>
       </div>
     </div>
   `;
+}
+
+function renderKhorRorRowHtml(item) {
+  return `
+    <tr class="hover:bg-surface-container-low/50">
+      <td class="py-3 px-4 font-mono font-bold text-primary">
+        ${KR.escapeHtml(item.request_code)}
+        <div class="text-xs font-sans font-normal text-secondary">${KR.formatDate(item.created_at)}</div>
+      </td>
+      <td class="py-3 px-4">
+        <div class="font-bold text-on-surface">${KR.escapeHtml(item.student_name)}</div>
+        <div class="text-xs text-secondary">${KR.escapeHtml(item.student_code)} • ${KR.escapeHtml(item.department_code || '')}</div>
+      </td>
+      <td class="py-3 px-4">
+        <div class="font-semibold">${KR.escapeHtml(item.course_code)} ${KR.escapeHtml(item.course_name)}</div>
+        <div class="text-xs text-secondary truncate max-w-[200px]">${KR.escapeHtml(item.teacher_remarks || '')}</div>
+      </td>
+      <td class="py-3 px-4">
+        <span class="font-bold text-error">${item.reported_attendance_pct}%</span>
+        <span class="text-xs text-secondary block">ขาด ${item.missed_periods}/${item.total_periods} คาบ</span>
+      </td>
+      <td class="py-3 px-4">${KR.escapeHtml(item.teacher_name)}</td>
+      <td class="py-3 px-4">${KR.statusBadge(item.status)}</td>
+      <td class="py-3 px-4 text-right no-print">
+        <div class="inline-flex items-center gap-1">
+          <button onclick="viewKhorRorDetail('${item.id}')" class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary" title="ดูรายละเอียด">
+            <span class="material-symbols-outlined text-base">visibility</span>
+          </button>
+          ${item.status === 'pending_academic' ? `
+            <button onclick="openAcademicReviewModal('${item.id}', 'approved')" class="px-2.5 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold hover:bg-primary-container">อนุมัติ ขร.</button>
+            <button onclick="openAcademicReviewModal('${item.id}', 'rejected')" class="px-2.5 py-1 rounded-lg bg-error-container text-on-error-container text-xs font-bold hover:bg-error hover:text-on-error">ส่งกลับ</button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+async function printSummaryReport() {
+  try {
+    const listQs = new URLSearchParams();
+    if (state.term && state.term !== 'all') listQs.set('term', state.term);
+    if (state.khorRorFilters.status && state.khorRorFilters.status !== 'all') listQs.set('status', state.khorRorFilters.status);
+    if (state.khorRorFilters.department && state.khorRorFilters.department !== 'all') listQs.set('department', state.khorRorFilters.department);
+    if (state.khorRorFilters.search) listQs.set('search', state.khorRorFilters.search);
+
+    const allData = await KR.api(`/khor-ror?${listQs.toString()}`);
+    const tbody = document.getElementById('acPrintTableBody');
+    const savedHtml = tbody.innerHTML;
+    if (allData.items.length > 0) {
+      tbody.innerHTML = allData.items.map((item) => renderKhorRorRowHtml(item)).join('');
+    }
+    window.print();
+    tbody.innerHTML = savedHtml;
+  } catch (err) {
+    KR.toast('ไม่สามารถเตรียมข้อมูลสำหรับพิมพ์รายงานได้', 'error');
+  }
+}
+
+function goToKhorRorPage(page) {
+  renderAcademicOverview(state.khorRorFilters, page);
 }
 
 function applyAcademicFilter() {
@@ -368,7 +765,7 @@ function applyAcademicFilter() {
     search: document.getElementById('acSearch').value,
     status: document.getElementById('acStatus').value,
     department: document.getElementById('acDept').value,
-  });
+  }, 1);
 }
 
 function openAcademicReviewModal(id, decision) {
@@ -460,8 +857,9 @@ async function finalizeClearance(id) {
 // 2. TEACHER ROLE VIEWS
 // ============================================================
 async function renderTeacherCourses() {
-  document.getElementById('topTitle').textContent = 'อาจารย์ผู้สอน: เช็คเวลาเรียนและเสนอติด ขร. (ขร.01)';
-  const data = await KR.api('/courses/my');
+  document.getElementById('topTitle').textContent = 'อาจารย์ผู้สอน: เช็คเวลาเรียนและเสนอติด ขร.';
+  const qs = state.term && state.term !== 'all' ? `?term=${encodeURIComponent(state.term)}` : '';
+  const data = await KR.api(`/courses/my${qs}`);
   state.teacherData = data;
 
   const atRisk = data.enrollments.filter((e) => Number(e.attendance_pct) < Number(e.min_attendance_pct));
@@ -471,10 +869,10 @@ async function renderTeacherCourses() {
     <div class="flex flex-col gap-6">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl font-bold text-on-surface">บันทึกเวลาเรียน &amp; เสนอรายชื่อติด ขร. (แบบ ขร.01)</h1>
-          <p class="text-xs text-secondary mt-0.5">นักศึกษาที่มีเวลาเรียนต่ำกว่า 80% สามารถติ๊กเลือกเพื่อส่งเรื่องเสนอฝ่ายวิชาการได้ทันที</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-on-surface">บันทึกเวลาเรียน &amp; เสนอรายชื่อติด ขร. (แบบ ขร.01)</h1>
+          <p class="text-xs sm:text-sm text-secondary mt-0.5">นักศึกษาที่มีเวลาเรียนต่ำกว่า 80% สามารถติ๊กเลือกเพื่อส่งเรื่องเสนอฝ่ายวิชาการได้ทันที</p>
         </div>
-        <button onclick="submitSelectedProposals()" class="px-5 py-2.5 rounded-xl bg-error text-on-error hover:opacity-90 text-xs font-bold shadow-md flex items-center gap-1.5">
+        <button onclick="submitSelectedProposals()" class="self-start px-5 py-2.5 rounded-xl bg-error text-on-error hover:opacity-90 text-xs font-bold shadow-md flex items-center gap-1.5">
           <span class="material-symbols-outlined text-base">send</span> ส่งเรื่องเสนอติด ขร. ที่เลือก
         </button>
       </div>
@@ -495,9 +893,46 @@ async function renderTeacherCourses() {
       </div>
 
       <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-surface-container">
+          ${data.enrollments.length === 0
+            ? '<div class="py-8 text-center text-xs text-secondary">ไม่พบรายวิชาในภาคเรียนที่เลือก</div>'
+            : data.enrollments.map((e) => {
+              const isLow = Number(e.attendance_pct) < Number(e.min_attendance_pct);
+              const canPropose = isLow && !e.khor_ror_id;
+              return `
+                <div class="p-4 flex flex-col gap-2.5 ${isLow ? 'bg-error-container/15' : ''}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-start gap-2.5">
+                      <input type="checkbox" class="propose-cb w-4 h-4 mt-1 accent-primary" value="${e.enrollment_id}" ${canPropose ? '' : 'disabled'} />
+                      <div>
+                        <div class="font-bold text-sm text-on-surface">${KR.escapeHtml(e.student_name)}</div>
+                        <div class="text-xs text-secondary font-mono">${KR.escapeHtml(e.student_code)} • ${KR.escapeHtml(e.class_group || '')}</div>
+                      </div>
+                    </div>
+                    ${e.khor_ror_status ? KR.statusBadge(e.khor_ror_status) : (isLow ? '<span class="px-2 py-0.5 rounded bg-error-container text-error font-bold text-xs">เข้าเกณฑ์ ขร.</span>' : '<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-bold text-xs">ปกติ</span>')}
+                  </div>
+                  <div class="text-xs text-on-surface font-semibold">${KR.escapeHtml(e.course_code)} ${KR.escapeHtml(e.course_name)}</div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span>มา ${e.attended_periods} / ลา ${e.excused_periods} / <strong class="text-error">ขาด ${e.absent_periods}</strong></span>
+                    <span class="font-bold ${isLow ? 'text-error' : 'text-primary'}">${e.attendance_pct}%</span>
+                  </div>
+                  ${canPropose ? `<input id="rem_mob_${e.enrollment_id}" oninput="document.getElementById('rem_${e.enrollment_id}').value=this.value" type="text" placeholder="หมายเหตุ..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-surface-container text-xs" value="ขาดเรียนเกิน 20% (${e.absent_periods}/${e.total_periods} คาบ)" />` : ''}
+                  <div class="flex justify-end">
+                    <button onclick="openEditAttendanceModal('${e.enrollment_id}', '${KR.escapeHtml(e.student_name)}', ${e.attended_periods}, ${e.excused_periods}, ${e.absent_periods}, ${e.total_periods})"
+                      class="px-3 py-1.5 rounded-lg bg-surface-container text-primary text-xs font-bold flex items-center gap-1">
+                      <span class="material-symbols-outlined text-base">edit</span> แก้ไขเวลาเรียน
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-surface-container-low text-secondary uppercase text-[11px]">
+            <thead class="bg-surface-container-low text-secondary uppercase text-xs">
               <tr>
                 <th class="py-3 px-4 w-10 text-center">เลือก</th>
                 <th class="py-3 px-4">นักศึกษา</th>
@@ -519,7 +954,7 @@ async function renderTeacherCourses() {
                     </td>
                     <td class="py-3 px-4">
                       <div class="font-bold text-on-surface">${KR.escapeHtml(e.student_name)}</div>
-                      <div class="text-[11px] text-secondary font-mono">${KR.escapeHtml(e.student_code)} • ${KR.escapeHtml(e.class_group || '')}</div>
+                      <div class="text-xs text-secondary font-mono">${KR.escapeHtml(e.student_code)} • ${KR.escapeHtml(e.class_group || '')}</div>
                     </td>
                     <td class="py-3 px-4 font-semibold">${KR.escapeHtml(e.course_code)} ${KR.escapeHtml(e.course_name)}</td>
                     <td class="py-3 px-4 text-center font-mono">
@@ -536,11 +971,11 @@ async function renderTeacherCourses() {
                     <td class="py-3 px-4">
                       ${canPropose
                         ? `<input id="rem_${e.enrollment_id}" type="text" placeholder="ระบุหมายเหตุการขาดเรียน..." class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-surface-container text-xs" value="ขาดเรียนเกิน 20% (${e.absent_periods}/${e.total_periods} คาบ)" />`
-                        : `<span class="text-secondary text-[11px]">${e.khor_ror_id ? `รหัส ${KR.escapeHtml(e.request_code)}` : 'เวลาเรียนผ่านเกณฑ์'}</span>`}
+                        : `<span class="text-secondary text-xs">${e.khor_ror_id ? `รหัส ${KR.escapeHtml(e.request_code)}` : 'เวลาเรียนผ่านเกณฑ์'}</span>`}
                     </td>
                     <td class="py-3 px-4 text-right">
                       <div class="inline-flex items-center gap-1.5">
-                        ${e.khor_ror_status ? KR.statusBadge(e.khor_ror_status) : (isLow ? '<span class="px-2 py-0.5 rounded bg-error-container text-error font-bold text-[11px]">เข้าเกณฑ์ ขร.</span>' : '<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-bold text-[11px]">ปกติ</span>')}
+                        ${e.khor_ror_status ? KR.statusBadge(e.khor_ror_status) : (isLow ? '<span class="px-2 py-0.5 rounded bg-error-container text-error font-bold text-xs">เข้าเกณฑ์ ขร.</span>' : '<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-bold text-xs">ปกติ</span>')}
                         <button onclick="openEditAttendanceModal('${e.enrollment_id}', '${KR.escapeHtml(e.student_name)}', ${e.attended_periods}, ${e.excused_periods}, ${e.absent_periods}, ${e.total_periods})"
                           class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary" title="แก้ไขสถิติเวลาเรียน">
                           <span class="material-symbols-outlined text-base">edit</span>
@@ -939,8 +1374,9 @@ async function submitStudentWork(e, khorRorId) {
 // 4. ADVISOR ROLE VIEW
 // ============================================================
 async function renderAdvisorMonitoring() {
-  document.getElementById('topTitle').textContent = 'อาจารย์ประจำชั้น: ติดตามและบันทึกการให้คำปรึกษานักเรียนในชั้น';
-  const data = await KR.api('/advisor/students');
+  document.getElementById('topTitle').textContent = 'ครูที่ปรึกษา: ติดตามนักศึกษาในที่ปรึกษา';
+  const qs = state.term && state.term !== 'all' ? `?term=${encodeURIComponent(state.term)}` : '';
+  const data = await KR.api(`/advisor/students${qs}`);
   state.advisorStudents = data.students;
 
   let krCount = 0;
@@ -953,16 +1389,41 @@ async function renderAdvisorMonitoring() {
     <div class="flex flex-col gap-6">
       <div class="bg-surface-container-low rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span class="text-[11px] font-bold bg-primary text-on-primary px-2.5 py-0.5 rounded-lg">บทบาท: ครูที่ปรึกษา / อาจารย์ประจำชั้น</span>
+          <span class="text-xs font-bold bg-primary text-on-primary px-2.5 py-0.5 rounded-lg">ครูที่ปรึกษา / อาจารย์ประจำชั้น</span>
           <h1 class="text-xl font-bold text-on-surface mt-2">ติดตามนักศึกษาในความดูแล (${data.students.length} คน)</h1>
-          <p class="text-xs text-secondary">พบนักศึกษาที่มีรายวิชาติด ขร. / รอตรวจสอบ จำนวน <strong class="text-error">${krCount} คน</strong></p>
+          <p class="text-xs sm:text-sm text-secondary">พบนักศึกษาที่มีรายวิชาติด ขร. หรือรอตรวจสอบ จำนวน <strong class="text-error">${krCount} คน</strong></p>
         </div>
       </div>
 
       <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-surface-container">
+          ${data.students.map((s) => `
+            <div class="p-4 flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-on-surface">${KR.escapeHtml(s.full_name)}</div>
+                  <div class="text-xs text-secondary font-mono">${KR.escapeHtml(s.username)} • ${KR.escapeHtml(s.class_group || '')}</div>
+                </div>
+                <button onclick="openCounselingModal('${s.id}', '${KR.escapeHtml(s.full_name)}', '${KR.escapeHtml(s.parent_name || '')}', '${KR.escapeHtml(s.parent_phone || '')}')"
+                  class="px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold shrink-0">บันทึกการดูแล</button>
+              </div>
+              <div class="text-xs text-secondary">ผู้ปกครอง: <strong class="text-on-surface">${KR.escapeHtml(s.parent_name || '-')}</strong> (${KR.escapeHtml(s.parent_phone || '-')})</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(s.courses || []).map((c) => `
+                  <span class="px-2 py-0.5 rounded text-xs font-semibold ${Number(c.attendance_pct) < 80 ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-primary'}">
+                    ${KR.escapeHtml(c.course_code)} (${c.attendance_pct}%)
+                  </span>
+                `).join('') || '<span class="text-xs text-secondary">ไม่มีรายวิชาในภาคเรียนนี้</span>'}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-surface-container-high text-on-surface uppercase text-[11px]">
+            <thead class="bg-surface-container-high text-on-surface uppercase text-xs">
               <tr>
                 <th class="py-3 px-4">นักศึกษา</th>
                 <th class="py-3 px-4">ผู้ปกครอง / ติดต่อ</th>
@@ -976,17 +1437,17 @@ async function renderAdvisorMonitoring() {
                 <tr class="hover:bg-surface-container-low/50">
                   <td class="py-3 px-4">
                     <div class="font-bold text-on-surface">${KR.escapeHtml(s.full_name)}</div>
-                    <div class="text-[11px] text-secondary font-mono">${KR.escapeHtml(s.username)} • ${KR.escapeHtml(s.class_group || '')}</div>
+                    <div class="text-xs text-secondary font-mono">${KR.escapeHtml(s.username)} • ${KR.escapeHtml(s.class_group || '')}</div>
                   </td>
                   <td class="py-3 px-4">
                     <div class="font-semibold">${KR.escapeHtml(s.parent_name || '-')}</div>
-                    <div class="text-[11px] text-secondary">${KR.escapeHtml(s.parent_phone || '-')}</div>
+                    <div class="text-xs text-secondary">${KR.escapeHtml(s.parent_phone || '-')}</div>
                   </td>
                   <td class="py-3 px-4">
                     <div class="flex flex-col gap-1">
                       ${(s.courses || []).map((c) => `
                         <div class="inline-flex items-center gap-1.5">
-                          <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${Number(c.attendance_pct) < 80 ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-primary'}">
+                          <span class="px-2 py-0.5 rounded text-xs font-semibold ${Number(c.attendance_pct) < 80 ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-primary'}">
                             ${KR.escapeHtml(c.course_code)} (${c.attendance_pct}%)
                           </span>
                           ${c.khor_ror_status ? KR.statusBadge(c.khor_ror_status) : ''}
@@ -996,7 +1457,7 @@ async function renderAdvisorMonitoring() {
                   </td>
                   <td class="py-3 px-4 max-w-xs">
                     ${s.latest_counseling
-                      ? `<div class="font-semibold truncate">${KR.escapeHtml(s.latest_counseling.notes)}</div><div class="text-[11px] text-secondary">${KR.formatDate(s.latest_counseling.created_at)}</div>`
+                      ? `<div class="font-semibold truncate">${KR.escapeHtml(s.latest_counseling.notes)}</div><div class="text-xs text-secondary">${KR.formatDate(s.latest_counseling.created_at)}</div>`
                       : '<span class="text-secondary">ยังไม่มีบันทึก</span>'}
                   </td>
                   <td class="py-3 px-4 text-right">
@@ -1092,16 +1553,27 @@ async function saveCounseling(e, studentId) {
 // ============================================================
 // ACADEMIC: USER MANAGEMENT (เพิ่มสมาชิกใหม่)
 // ============================================================
-async function renderAcademicUsers() {
-  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: จัดการผู้ใช้งานและเพิ่มสมาชิกใหม่';
-  const data = await KR.api('/admin/users');
-  const advisors = data.users.filter((u) => u.role === 'advisor');
+async function renderAcademicUsers(filters = state.usersFilters, page = 1) {
+  state.usersFilters = { search: '', role: 'all', ...filters };
+  state.usersPage = Math.max(1, page);
+  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: จัดการผู้ใช้งาน';
+
+  const qs = new URLSearchParams();
+  if (state.usersFilters.search) qs.set('search', state.usersFilters.search);
+  if (state.usersFilters.role && state.usersFilters.role !== 'all') qs.set('role', state.usersFilters.role);
+  qs.set('page', String(state.usersPage));
+  qs.set('limit', '10');
+
+  const data = await KR.api(`/admin/users?${qs.toString()}`);
+  const advisors = data.advisors || [];
+  state.usersList = data.users || [];
+  state.usersAdvisors = advisors;
 
   document.getElementById('appMain').innerHTML = `
     <div class="flex flex-col gap-6">
       <div>
-        <h1 class="text-2xl font-bold text-on-surface">จัดการผู้ใช้งานระบบ &amp; เพิ่มสมาชิกใหม่</h1>
-        <p class="text-xs text-secondary mt-0.5">สร้างบัญชีเข้าใช้งานสำหรับนักศึกษา อาจารย์ผู้สอน ครูที่ปรึกษา และเจ้าหน้าที่ฝ่ายวิชาการ</p>
+        <h1 class="text-xl sm:text-2xl font-bold text-on-surface">จัดการผู้ใช้งานระบบ &amp; เพิ่มสมาชิกใหม่</h1>
+        <p class="text-xs sm:text-sm text-secondary mt-0.5">สร้าง แก้ไข และลบบัญชีสำหรับนักศึกษา อาจารย์ผู้สอน ครูที่ปรึกษา และฝ่ายวิชาการ</p>
       </div>
 
       <!-- ฟอร์มเพิ่มสมาชิกใหม่ -->
@@ -1111,55 +1583,55 @@ async function renderAcademicUsers() {
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
-            <label class="font-bold block mb-1">บทบาท (Role) *</label>
-            <select name="role" id="newUserRole" onchange="toggleStudentFields()" class="w-full p-2.5 rounded-xl bg-surface-container-low font-semibold">
-              <option value="student">นักศึกษา (Student)</option>
-              <option value="teacher">อาจารย์ผู้สอน (Teacher)</option>
-              <option value="advisor">ครูที่ปรึกษา (Advisor)</option>
-              <option value="academic">ฝ่ายวิชาการ (Academic)</option>
+            <label class="font-bold block mb-1">บทบาท *</label>
+            <select name="role" id="newUserRole" onchange="toggleStudentFields()" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container font-semibold">
+              <option value="student">นักศึกษา</option>
+              <option value="teacher">อาจารย์ผู้สอน</option>
+              <option value="advisor">ครูที่ปรึกษา</option>
+              <option value="academic">ฝ่ายวิชาการ</option>
             </select>
           </div>
           <div>
-            <label class="font-bold block mb-1">รหัสประจำตัว / Username *</label>
-            <input name="username" required placeholder="เช่น 66209010099 หรือ teacher03" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <label class="font-bold block mb-1">รหัสประจำตัว / ชื่อบัญชี *</label>
+            <input name="username" required placeholder="เช่น 66209010099 หรือ teacher03" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div>
             <label class="font-bold block mb-1">รหัสผ่านเริ่มต้น *</label>
-            <input name="password" required value="Pass@1234" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <input name="password" required value="Pass@1234" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div>
             <label class="font-bold block mb-1">ชื่อ-นามสกุล *</label>
-            <input name="full_name" required placeholder="เช่น นายธนกฤต รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <input name="full_name" required placeholder="เช่น นายธนกฤต รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div>
             <label class="font-bold block mb-1">สาขาวิชา / แผนก</label>
-            <select name="department_id" class="w-full p-2.5 rounded-xl bg-surface-container-low">
+            <select name="department_id" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container">
               <option value="">-- ไม่ระบุ --</option>
               ${state.departments.map((d) => `<option value="${d.id}">${KR.escapeHtml(d.name)} (${KR.escapeHtml(d.code)})</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="font-bold block mb-1">เบอร์โทรศัพท์</label>
-            <input name="phone_number" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <input name="phone_number" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div class="student-only-field">
-            <label class="font-bold block mb-1">กลุ่มเรียน / ห้อง</label>
-            <input name="class_group" placeholder="เช่น ปวส.2/1" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <label class="font-bold block mb-1">ระดับชั้น / ห้อง</label>
+            <input name="class_group" placeholder="เช่น ปวส.2/1" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div class="student-only-field">
             <label class="font-bold block mb-1">ครูที่ปรึกษา</label>
-            <select name="advisor_id" class="w-full p-2.5 rounded-xl bg-surface-container-low">
+            <select name="advisor_id" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container">
               <option value="">-- เลือกครูที่ปรึกษา --</option>
               ${advisors.map((a) => `<option value="${a.id}">${KR.escapeHtml(a.full_name)}</option>`).join('')}
             </select>
           </div>
           <div class="student-only-field">
             <label class="font-bold block mb-1">ชื่อผู้ปกครอง</label>
-            <input name="parent_name" placeholder="เช่น นางสมศรี รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <input name="parent_name" placeholder="เช่น นางสมศรี รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
           <div class="student-only-field">
             <label class="font-bold block mb-1">เบอร์โทรผู้ปกครอง</label>
-            <input name="parent_phone" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+            <input name="parent_phone" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
           </div>
         </div>
         <div class="flex justify-end">
@@ -1171,36 +1643,114 @@ async function renderAcademicUsers() {
 
       <!-- ตารางรายชื่อผู้ใช้งานทั้งหมด -->
       <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-surface-container font-bold text-sm text-on-surface">
-          รายชื่อผู้ใช้งานทั้งหมดในระบบ (${data.users.length} บัญชี)
+        <div class="p-4 sm:p-5 border-b border-surface-container flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="font-bold text-sm text-on-surface">
+            รายชื่อผู้ใช้งานทั้งหมด (${data.total} บัญชี)
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="userSearchInput" value="${KR.escapeHtml(state.usersFilters.search || '')}" placeholder="ค้นหารหัส, ชื่อ, ห้อง..."
+              onkeydown="if(event.key==='Enter') applyUsersFilter()"
+              class="w-full sm:w-48 px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            <select id="userRoleFilter" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs font-semibold">
+              <option value="all">ทุกบทบาท</option>
+              <option value="student" ${state.usersFilters.role === 'student' ? 'selected' : ''}>นักศึกษา</option>
+              <option value="teacher" ${state.usersFilters.role === 'teacher' ? 'selected' : ''}>อาจารย์ผู้สอน</option>
+              <option value="advisor" ${state.usersFilters.role === 'advisor' ? 'selected' : ''}>ครูที่ปรึกษา</option>
+              <option value="academic" ${state.usersFilters.role === 'academic' ? 'selected' : ''}>ฝ่ายวิชาการ</option>
+            </select>
+            <button onclick="applyUsersFilter()" class="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container">ค้นหา</button>
+          </div>
         </div>
-        <div class="overflow-x-auto">
+
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-surface-container">
+          ${state.usersList.length === 0
+            ? '<div class="py-10 text-center text-xs text-secondary">ไม่พบข้อมูลผู้ใช้งาน</div>'
+            : state.usersList.map((u) => `
+              <div class="p-4 flex flex-col gap-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-mono text-xs font-bold text-primary">${KR.escapeHtml(u.username)}</div>
+                    <div class="text-sm font-bold text-on-surface">${KR.escapeHtml(u.full_name)}</div>
+                    <div class="text-xs text-secondary">${KR.roleLabel(u.role)}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="openEditUserModal('${u.id}')" class="p-2 rounded-lg bg-surface-container text-primary" title="แก้ไข">
+                      <span class="material-symbols-outlined text-base">edit</span>
+                    </button>
+                    ${u.id !== state.user.id ? `
+                      <button onclick="confirmDeleteUser('${u.id}', '${KR.escapeHtml(u.full_name)}')" class="p-2 rounded-lg bg-error-container text-on-error-container" title="ลบบัญชี">
+                        <span class="material-symbols-outlined text-base">delete</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+                <div class="text-xs text-secondary">
+                  สาขา/ห้อง: ${KR.escapeHtml(u.department_name || '-')} ${u.class_group ? `(${KR.escapeHtml(u.class_group)})` : ''}
+                </div>
+                <div class="text-xs text-secondary">
+                  ${u.role === 'student' ? `ครูที่ปรึกษา: ${KR.escapeHtml(u.advisor_name || '-')}` : `เบอร์โทร: ${KR.escapeHtml(u.phone_number || '-')}`}
+                </div>
+              </div>
+            `).join('')}
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-surface-container-low text-secondary uppercase text-[11px]">
+            <thead class="bg-surface-container-low text-secondary uppercase text-xs">
               <tr>
-                <th class="py-3 px-4">Username</th>
+                <th class="py-3 px-4">รหัส / ชื่อบัญชี</th>
                 <th class="py-3 px-4">ชื่อ-นามสกุล</th>
                 <th class="py-3 px-4">บทบาท</th>
-                <th class="py-3 px-4">สาขาวิชา / กลุ่ม</th>
+                <th class="py-3 px-4">สาขาวิชา / ชั้นปี-ห้อง</th>
                 <th class="py-3 px-4">ครูที่ปรึกษา / ติดต่อ</th>
+                <th class="py-3 px-4 text-right">จัดการ</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container">
-              ${data.users.map((u) => `
-                <tr class="hover:bg-surface-container-low/50">
-                  <td class="py-2.5 px-4 font-mono font-bold text-primary">${KR.escapeHtml(u.username)}</td>
-                  <td class="py-2.5 px-4 font-semibold">${KR.escapeHtml(u.full_name)}</td>
-                  <td class="py-2.5 px-4">${KR.roleLabel(u.role)}</td>
-                  <td class="py-2.5 px-4">${KR.escapeHtml(u.department_name || '-')} ${u.class_group ? `(${KR.escapeHtml(u.class_group)})` : ''}</td>
-                  <td class="py-2.5 px-4 text-secondary">${u.role === 'student' ? `ที่ปรึกษา: ${KR.escapeHtml(u.advisor_name || '-')}` : KR.escapeHtml(u.phone_number || '-')}</td>
-                </tr>
-              `).join('')}
+              ${state.usersList.length === 0
+                ? '<tr><td colspan="6" class="py-8 text-center text-secondary">ไม่พบข้อมูลผู้ใช้งาน</td></tr>'
+                : state.usersList.map((u) => `
+                  <tr class="hover:bg-surface-container-low/50">
+                    <td class="py-3 px-4 font-mono font-bold text-primary">${KR.escapeHtml(u.username)}</td>
+                    <td class="py-3 px-4 font-semibold text-on-surface">${KR.escapeHtml(u.full_name)}</td>
+                    <td class="py-3 px-4">${KR.roleLabel(u.role)}</td>
+                    <td class="py-3 px-4">${KR.escapeHtml(u.department_name || '-')} ${u.class_group ? `(${KR.escapeHtml(u.class_group)})` : ''}</td>
+                    <td class="py-3 px-4 text-secondary">${u.role === 'student' ? `ที่ปรึกษา: ${KR.escapeHtml(u.advisor_name || '-')}` : KR.escapeHtml(u.phone_number || '-')}</td>
+                    <td class="py-3 px-4 text-right">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button onclick="openEditUserModal('${u.id}')" class="px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-bold inline-flex items-center gap-1">
+                          <span class="material-symbols-outlined text-sm">edit</span> แก้ไข
+                        </button>
+                        ${u.id !== state.user.id ? `
+                          <button onclick="confirmDeleteUser('${u.id}', '${KR.escapeHtml(u.full_name)}')" class="px-2.5 py-1.5 rounded-lg bg-error-container hover:bg-error hover:text-on-error text-on-error-container font-bold inline-flex items-center gap-1">
+                            <span class="material-symbols-outlined text-sm">delete</span> ลบ
+                          </button>
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
             </tbody>
           </table>
         </div>
+
+        ${renderPagination(data.page, data.totalPages, data.total, 'goToUsersPage')}
       </div>
     </div>
   `;
+}
+
+function applyUsersFilter() {
+  renderAcademicUsers({
+    search: document.getElementById('userSearchInput').value,
+    role: document.getElementById('userRoleFilter').value,
+  }, 1);
+}
+
+function goToUsersPage(page) {
+  renderAcademicUsers(state.usersFilters, page);
 }
 
 function toggleStudentFields() {
@@ -1208,6 +1758,138 @@ function toggleStudentFields() {
   document.querySelectorAll('.student-only-field').forEach((el) => {
     el.style.display = isStudent ? 'block' : 'none';
   });
+}
+
+function openEditUserModal(userId) {
+  const u = state.usersList.find((x) => x.id === userId);
+  if (!u) return;
+  const isStudent = u.role === 'student';
+  openModal(`
+    <form onsubmit="submitEditUser(event, '${u.id}')" class="p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-surface-container pb-3">
+        <div>
+          <h3 class="font-bold text-base text-on-surface">แก้ไขข้อมูลผู้ใช้งาน</h3>
+          <p class="text-xs text-secondary font-mono">รหัสประจำตัว: ${KR.escapeHtml(u.username)}</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-surface-container text-secondary">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="font-bold block mb-1">ชื่อ-นามสกุล *</label>
+          <input name="full_name" required value="${KR.escapeHtml(u.full_name)}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">บทบาท *</label>
+          <select name="role" id="editUserRole" onchange="toggleEditStudentFields()" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container font-semibold">
+            <option value="student" ${u.role === 'student' ? 'selected' : ''}>นักศึกษา</option>
+            <option value="teacher" ${u.role === 'teacher' ? 'selected' : ''}>อาจารย์ผู้สอน</option>
+            <option value="advisor" ${u.role === 'advisor' ? 'selected' : ''}>ครูที่ปรึกษา</option>
+            <option value="academic" ${u.role === 'academic' ? 'selected' : ''}>ฝ่ายวิชาการ</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">สาขาวิชา / แผนก</label>
+          <select name="department_id" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container">
+            <option value="">-- ไม่ระบุ --</option>
+            ${state.departments.map((d) => `<option value="${d.id}" ${u.department_id === d.id ? 'selected' : ''}>${KR.escapeHtml(d.name)} (${KR.escapeHtml(d.code)})</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">เบอร์โทรศัพท์</label>
+          <input name="phone_number" value="${KR.escapeHtml(u.phone_number || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">อีเมล</label>
+          <input name="email" type="email" value="${KR.escapeHtml(u.email || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">รีเซ็ตรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)</label>
+          <input name="password" type="password" placeholder="กรอกรหัสผ่านใหม่..." class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+
+        <div class="edit-student-only" style="display:${isStudent ? 'block' : 'none'}">
+          <label class="font-bold block mb-1">ระดับชั้น / ห้อง</label>
+          <input name="class_group" value="${KR.escapeHtml(u.class_group || '')}" placeholder="เช่น ปวส.2/1" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div class="edit-student-only" style="display:${isStudent ? 'block' : 'none'}">
+          <label class="font-bold block mb-1">ครูที่ปรึกษา</label>
+          <select name="advisor_id" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container">
+            <option value="">-- เลือกครูที่ปรึกษา --</option>
+            ${state.usersAdvisors.map((a) => `<option value="${a.id}" ${u.advisor_id === a.id ? 'selected' : ''}>${KR.escapeHtml(a.full_name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="edit-student-only" style="display:${isStudent ? 'block' : 'none'}">
+          <label class="font-bold block mb-1">ชื่อผู้ปกครอง</label>
+          <input name="parent_name" value="${KR.escapeHtml(u.parent_name || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+        <div class="edit-student-only" style="display:${isStudent ? 'block' : 'none'}">
+          <label class="font-bold block mb-1">เบอร์โทรผู้ปกครอง</label>
+          <input name="parent_phone" value="${KR.escapeHtml(u.parent_phone || '')}" class="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-surface-container text-secondary text-xs font-bold">ยกเลิก</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container">บันทึกการแก้ไข</button>
+      </div>
+    </form>
+  `);
+}
+
+function toggleEditStudentFields() {
+  const isStudent = document.getElementById('editUserRole').value === 'student';
+  document.querySelectorAll('.edit-student-only').forEach((el) => {
+    el.style.display = isStudent ? 'block' : 'none';
+  });
+}
+
+async function submitEditUser(e, userId) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await KR.api(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: Object.fromEntries(fd.entries()),
+    });
+    closeModal();
+    KR.toast(res.message);
+    renderAcademicUsers(state.usersFilters, state.usersPage);
+  } catch (err) {
+    KR.toast(err.message, 'error');
+  }
+}
+
+function confirmDeleteUser(userId, fullName) {
+  openModal(`
+    <div class="p-6 flex flex-col gap-4">
+      <div class="flex items-center gap-3 text-error">
+        <span class="material-symbols-outlined text-3xl">warning</span>
+        <div>
+          <h3 class="font-bold text-base">ยืนยันการลบบัญชีผู้ใช้งาน</h3>
+          <p class="text-xs text-secondary">การลบจะไม่สามารถกู้คืนข้อมูลได้</p>
+        </div>
+      </div>
+      <p class="text-sm text-on-surface">คุณต้องการลบบัญชีของ <strong>${KR.escapeHtml(fullName)}</strong> ออกจากระบบใช่หรือไม่?</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-surface-container text-secondary text-xs font-bold">ยกเลิก</button>
+        <button onclick="executeDeleteUser('${userId}')" class="px-5 py-2 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90">ยืนยันลบบัญชี</button>
+      </div>
+    </div>
+  `);
+}
+
+async function executeDeleteUser(userId) {
+  try {
+    const res = await KR.api(`/admin/users/${userId}`, { method: 'DELETE' });
+    closeModal();
+    KR.toast(res.message);
+    renderAcademicUsers(state.usersFilters, state.usersPage);
+  } catch (err) {
+    KR.toast(err.message, 'error');
+  }
 }
 
 async function submitNewUser(e) {

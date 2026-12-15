@@ -4,9 +4,132 @@ const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const { query } = require('../db/pool');
 const { authenticate, requireRole } = require('../middleware/auth');
-const { uploadDir } = require('../middleware/upload');
+const { upload, uploadDir } = require('../middleware/upload');
 
 const router = express.Router();
+
+const DEFAULT_BRANDING = {
+  college_name: 'วิทยาลัยอาชีวศึกษาฉะเชิงเทรา',
+  college_logo_url: '/images/college-logo.png',
+  current_term: process.env.APP_TERM || '2/2567',
+};
+
+async function ensureSettingsTable() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key VARCHAR(64) PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    )
+  `);
+  await query(
+    `INSERT INTO system_settings (key, value) VALUES
+       ('college_name', $1),
+       ('college_logo_url', $2),
+       ('current_term', $3)
+     ON CONFLICT (key) DO NOTHING`,
+    [DEFAULT_BRANDING.college_name, DEFAULT_BRANDING.college_logo_url, DEFAULT_BRANDING.current_term]
+  );
+}
+
+// GET /api/v1/public/branding — ข้อมูลวิทยาลัยสำหรับหน้า Login และระบบ
+router.get('/public/branding', async (_req, res) => {
+  try {
+    await ensureSettingsTable();
+    const result = await query('SELECT key, value FROM system_settings');
+    const settings = { ...DEFAULT_BRANDING };
+    for (const row of result.rows) {
+      settings[row.key] = row.value;
+    }
+    res.json(settings);
+  } catch (err) {
+    res.json(DEFAULT_BRANDING);
+  }
+});
+
+// GET /api/v1/public/logo/:filename — แสดงรูปโลโก้ที่อัปโหลด
+router.get('/public/logo/:filename', (req, res) => {
+  const safeName = path.basename(req.params.filename);
+  const fullPath = path.join(uploadDir, safeName);
+  if (!fs.existsSync(fullPath)) {
+    return res.status(404).end();
+  }
+  res.sendFile(fullPath);
+});
+
+// GET /api/v1/terms — รายการภาคเรียนที่มีในระบบ
+router.get('/terms', authenticate, async (_req, res) => {
+  try {
+    await ensureSettingsTable();
+    const [courseTermsRes, settingRes] = await Promise.all([
+      query('SELECT DISTINCT term FROM courses ORDER BY term DESC'),
+      query("SELECT value FROM system_settings WHERE key = 'current_term'"),
+    ]);
+    const currentTerm = settingRes.rows[0]?.value || DEFAULT_BRANDING.current_term;
+    const termSet = new Set(courseTermsRes.rows.map((r) => r.term));
+    termSet.add(currentTerm);
+    res.json({
+      terms: Array.from(termSet),
+      current_term: currentTerm,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'ไม่สามารถดึงข้อมูลภาคเรียนได้' });
+  }
+});
+
+// PATCH /api/v1/admin/settings [Academic] — ตั้งค่าชื่อวิทยาลัย ภาคเรียน และโลโก้
+router.patch(
+  '/admin/settings',
+  authenticate,
+  requireRole('academic'),
+  upload.single('logo'),
+  async (req, res) => {
+    try {
+      await ensureSettingsTable();
+      const { college_name, current_term } = req.body || {};
+
+      if (college_name && String(college_name).trim()) {
+        await query(
+          `INSERT INTO system_settings (key, value, updated_at) VALUES ('college_name', $1, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [String(college_name).trim()]
+        );
+      }
+
+      if (current_term && String(current_term).trim()) {
+        await query(
+          `INSERT INTO system_settings (key, value, updated_at) VALUES ('current_term', $1, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [String(current_term).trim()]
+        );
+      }
+
+      if (req.file) {
+        const ext = path.extname(req.file.originalname).toLowerCase();
+        if (!['.png', '.jpg', '.jpeg'].includes(ext)) {
+          fs.unlinkSync(req.file.path);
+          return res.status(400).json({ error: 'โลโก้วิทยาลัยรองรับเฉพาะไฟล์ PNG หรือ JPG เท่านั้น' });
+        }
+        const logoUrl = `/api/v1/public/logo/${req.file.filename}`;
+        await query(
+          `INSERT INTO system_settings (key, value, updated_at) VALUES ('college_logo_url', $1, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [logoUrl]
+        );
+      }
+
+      const result = await query('SELECT key, value FROM system_settings');
+      const settings = { ...DEFAULT_BRANDING };
+      for (const row of result.rows) {
+        settings[row.key] = row.value;
+      }
+      res.json({ message: 'บันทึกการตั้งค่าวิทยาลัยเรียบร้อยแล้ว', settings });
+    } catch (err) {
+      console.error('Update settings error:', err);
+      res.status(500).json({ error: 'ไม่สามารถบันทึกการตั้งค่าได้' });
+    }
+  }
+);
 
 // GET /api/v1/departments
 router.get('/departments', authenticate, async (_req, res) => {
@@ -17,20 +140,28 @@ router.get('/departments', authenticate, async (_req, res) => {
 // GET /api/v1/courses/my [Teacher] — Courses & enrolled students
 router.get('/courses/my', authenticate, requireRole('teacher'), async (req, res) => {
   try {
+    const { term } = req.query;
+    const params = [req.user.id];
+    let termCond = '';
+    if (term && term !== 'all') {
+      params.push(term);
+      termCond = `AND c.term = $${params.length}`;
+    }
+
     const coursesRes = await query(
       `SELECT DISTINCT c.id, c.course_code, c.course_name, c.credits,
               c.total_periods, c.min_attendance_pct, c.term
        FROM courses c
        JOIN course_enrollments ce ON ce.course_id = c.id
-       WHERE ce.teacher_id = $1
+       WHERE ce.teacher_id = $1 ${termCond}
        ORDER BY c.course_code`,
-      [req.user.id]
+      params
     );
 
     const enrollmentsRes = await query(
       `SELECT ce.id AS enrollment_id, ce.course_id, ce.attended_periods,
               ce.excused_periods, ce.absent_periods, ce.attendance_pct,
-              c.course_code, c.course_name, c.total_periods, c.min_attendance_pct,
+              c.course_code, c.course_name, c.total_periods, c.min_attendance_pct, c.term,
               stu.id AS student_id, stu.username AS student_code,
               stu.full_name AS student_name, stu.class_group,
               d.name AS department_name,
@@ -40,9 +171,9 @@ router.get('/courses/my', authenticate, requireRole('teacher'), async (req, res)
        JOIN users stu ON stu.id = ce.student_id
        LEFT JOIN departments d ON d.id = stu.department_id
        LEFT JOIN khor_ror_requests kr ON kr.enrollment_id = ce.id AND kr.status != 'rejected'
-       WHERE ce.teacher_id = $1
+       WHERE ce.teacher_id = $1 ${termCond}
        ORDER BY ce.attendance_pct ASC, stu.username ASC`,
-      [req.user.id]
+      params
     );
 
     res.json({
@@ -118,6 +249,14 @@ router.get('/student/enrollments', authenticate, requireRole('student'), async (
 // GET /api/v1/advisor/students [Advisor]
 router.get('/advisor/students', authenticate, requireRole('advisor'), async (req, res) => {
   try {
+    const { term } = req.query;
+    const params = [req.user.id];
+    let termCond = '';
+    if (term && term !== 'all') {
+      params.push(term);
+      termCond = `AND c.term = $${params.length}`;
+    }
+
     const studentsRes = await query(
       `SELECT u.id, u.username, u.full_name, u.class_group, u.phone_number,
               u.parent_name, u.parent_phone,
@@ -125,6 +264,7 @@ router.get('/advisor/students', authenticate, requireRole('advisor'), async (req
               (SELECT json_agg(json_build_object(
                  'course_code', c.course_code,
                  'course_name', c.course_name,
+                 'term', c.term,
                  'attendance_pct', ce.attendance_pct,
                  'absent_periods', ce.absent_periods,
                  'khor_ror_status', kr.status,
@@ -133,7 +273,7 @@ router.get('/advisor/students', authenticate, requireRole('advisor'), async (req
                FROM course_enrollments ce
                JOIN courses c ON c.id = ce.course_id
                LEFT JOIN khor_ror_requests kr ON kr.enrollment_id = ce.id AND kr.status != 'rejected'
-               WHERE ce.student_id = u.id) AS courses,
+               WHERE ce.student_id = u.id ${termCond}) AS courses,
               (SELECT json_build_object(
                  'channel', cl.channel, 'outcome', cl.outcome, 'notes', cl.notes, 'created_at', cl.created_at
                )
@@ -144,7 +284,7 @@ router.get('/advisor/students', authenticate, requireRole('advisor'), async (req
        LEFT JOIN departments d ON d.id = u.department_id
        WHERE u.advisor_id = $1 AND u.role = 'student'
        ORDER BY u.username`,
-      [req.user.id]
+      params
     );
 
     res.json({ students: studentsRes.rows });
@@ -220,21 +360,64 @@ router.get('/files/:filename', authenticate, (req, res) => {
   res.sendFile(fullPath);
 });
 
-// GET /api/v1/admin/users [Academic] — ดึงรายชื่อผู้ใช้และครูที่ปรึกษาทั้งหมด
-router.get('/admin/users', authenticate, requireRole('academic'), async (_req, res) => {
+// GET /api/v1/admin/users [Academic] — ดึงรายชื่อผู้ใช้ (รองรับค้นหา กรอง และแบ่งหน้า)
+router.get('/admin/users', authenticate, requireRole('academic'), async (req, res) => {
   try {
-    const usersRes = await query(
-      `SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone_number,
-              u.class_group, u.parent_name, u.parent_phone, u.created_at,
-              d.code AS department_code, d.name AS department_name,
-              adv.full_name AS advisor_name
-       FROM users u
-       LEFT JOIN departments d ON d.id = u.department_id
-       LEFT JOIN users adv ON adv.id = u.advisor_id
-       ORDER BY u.role, u.username`
-    );
-    res.json({ users: usersRes.rows });
+    const { search, role, page, limit } = req.query;
+    const conditions = [];
+    const params = [];
+
+    if (role && role !== 'all') {
+      params.push(role);
+      conditions.push(`u.role = $${params.length}`);
+    }
+    if (search && String(search).trim()) {
+      params.push(`%${String(search).trim()}%`);
+      const idx = params.length;
+      conditions.push(`(u.username ILIKE $${idx} OR u.full_name ILIKE $${idx} OR COALESCE(u.class_group, '') ILIKE $${idx})`);
+    }
+    const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countRes = await query(`SELECT COUNT(*)::int AS total FROM users u ${whereSql}`, params);
+    const total = countRes.rows[0].total;
+
+    const queryParams = [...params];
+    let paginationSql = '';
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = limit ? Math.min(100, Math.max(1, parseInt(limit, 10) || 10)) : null;
+    if (limitNum) {
+      const offset = (pageNum - 1) * limitNum;
+      queryParams.push(limitNum, offset);
+      paginationSql = `LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`;
+    }
+
+    const [usersRes, advisorsRes] = await Promise.all([
+      query(
+        `SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone_number,
+                u.class_group, u.parent_name, u.parent_phone, u.department_id, u.advisor_id, u.created_at,
+                d.code AS department_code, d.name AS department_name,
+                adv.full_name AS advisor_name
+         FROM users u
+         LEFT JOIN departments d ON d.id = u.department_id
+         LEFT JOIN users adv ON adv.id = u.advisor_id
+         ${whereSql}
+         ORDER BY u.role, u.username
+         ${paginationSql}`,
+        queryParams
+      ),
+      query(`SELECT id, full_name FROM users WHERE role = 'advisor' ORDER BY full_name`),
+    ]);
+
+    res.json({
+      users: usersRes.rows,
+      advisors: advisorsRes.rows,
+      total,
+      page: limitNum ? pageNum : 1,
+      limit: limitNum || total,
+      totalPages: limitNum ? Math.max(1, Math.ceil(total / limitNum)) : 1,
+    });
   } catch (err) {
+    console.error('admin/users error:', err);
     res.status(500).json({ error: 'ไม่สามารถดึงรายชื่อผู้ใช้งานได้' });
   }
 });
@@ -287,6 +470,92 @@ router.post('/admin/users', authenticate, requireRole('academic'), async (req, r
   } catch (err) {
     console.error('Create user error:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้งาน' });
+  }
+});
+
+// PATCH /api/v1/admin/users/:id [Academic] — แก้ไขข้อมูลผู้ใช้งาน
+router.patch('/admin/users/:id', authenticate, requireRole('academic'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      full_name, email, role, phone_number,
+      class_group, parent_name, parent_phone,
+      department_id, advisor_id, password,
+    } = req.body || {};
+
+    if (!full_name || !String(full_name).trim() || !role) {
+      return res.status(400).json({ error: 'กรุณากรอกชื่อ-นามสกุล และบทบาทให้ครบถ้วน' });
+    }
+    if (!['student', 'teacher', 'advisor', 'academic'].includes(role)) {
+      return res.status(400).json({ error: 'บทบาทผู้ใช้งานไม่ถูกต้อง' });
+    }
+    if (id === req.user.id && role !== 'academic') {
+      return res.status(400).json({ error: 'ไม่สามารถเปลี่ยนบทบาทของบัญชีที่กำลังใช้งานอยู่ได้' });
+    }
+
+    let passwordHash = null;
+    if (password && String(password).trim()) {
+      if (String(password).trim().length < 6) {
+        return res.status(400).json({ error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' });
+      }
+      passwordHash = await bcrypt.hash(String(password).trim(), 10);
+    }
+
+    const upd = await query(
+      `UPDATE users
+       SET full_name = $1,
+           email = $2,
+           role = $3,
+           phone_number = $4,
+           class_group = $5,
+           parent_name = $6,
+           parent_phone = $7,
+           department_id = $8,
+           advisor_id = $9,
+           password_hash = COALESCE($10, password_hash)
+       WHERE id = $11
+       RETURNING id, username, full_name, role`,
+      [
+        String(full_name).trim(),
+        email ? String(email).trim() : null,
+        role,
+        phone_number ? String(phone_number).trim() : null,
+        role === 'student' ? (class_group ? String(class_group).trim() : null) : null,
+        role === 'student' ? (parent_name ? String(parent_name).trim() : null) : null,
+        role === 'student' ? (parent_phone ? String(parent_phone).trim() : null) : null,
+        department_id || null,
+        role === 'student' ? (advisor_id || null) : null,
+        passwordHash,
+        id,
+      ]
+    );
+
+    if (upd.rows.length === 0) {
+      return res.status(404).json({ error: 'ไม่พบผู้ใช้งานที่ต้องการแก้ไข' });
+    }
+
+    res.json({ message: 'แก้ไขข้อมูลผู้ใช้งานเรียบร้อยแล้ว', user: upd.rows[0] });
+  } catch (err) {
+    console.error('Update user error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลผู้ใช้งาน' });
+  }
+});
+
+// DELETE /api/v1/admin/users/:id [Academic] — ลบบัญชีผู้ใช้งาน
+router.delete('/admin/users/:id', authenticate, requireRole('academic'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (id === req.user.id) {
+      return res.status(400).json({ error: 'ไม่สามารถลบบัญชีของตนเองที่กำลังใช้งานอยู่ได้' });
+    }
+    const del = await query('DELETE FROM users WHERE id = $1 RETURNING id, username, full_name', [id]);
+    if (del.rows.length === 0) {
+      return res.status(404).json({ error: 'ไม่พบผู้ใช้งานที่ต้องการลบ' });
+    }
+    res.json({ message: `ลบบัญชี "${del.rows[0].full_name}" เรียบร้อยแล้ว` });
+  } catch (err) {
+    console.error('Delete user error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบบัญชีผู้ใช้งาน' });
   }
 });
 

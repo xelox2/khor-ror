@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>เข้าสู่ระบบ • ระบบบริหารจัดการ ขร. (Academic Governance Portal)</title>
+  <title>เข้าสู่ระบบ • ระบบบริหารจัดการ ขร. วิทยาลัยอาชีวศึกษาฉะเชิงเทรา</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -32,186 +32,188 @@
             error: '#ba1a1a',
             'error-container': '#ffdad6',
             'on-error-container': '#93000a',
-            'tertiary-container': '#653400',
-            'tertiary-fixed': '#ffdcc3',
-            'on-tertiary-fixed': '#2f1500'
           }
         }
       }
     };
   </script>
+  <style>
+    html.dark body, html.dark .bg-surface { background-color: #0f172a !important; color: #f1f5f9 !important; }
+    html.dark header.bg-surface\/95 { background-color: rgba(15, 23, 42, 0.92) !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container-lowest { background-color: #1e293b !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container-low { background-color: #162033 !important; border-color: #334155 !important; }
+    html.dark .bg-surface-container { background-color: #26334a !important; border-color: #334155 !important; }
+    html.dark .text-on-surface { color: #f1f5f9 !important; }
+    html.dark .text-secondary { color: #94a3b8 !important; }
+    html.dark .text-primary { color: #93c5fd !important; }
+    html.dark .border-surface-container { border-color: #334155 !important; }
+    html.dark .bg-primary { background-color: #2563eb !important; color: #ffffff !important; }
+    html.dark .bg-error-container { background-color: rgba(153, 27, 27, 0.38) !important; }
+    html.dark .text-on-error-container { color: #fecaca !important; }
+    html.dark input { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark input::placeholder { color: #64748b !important; }
+  </style>
+  <script>if (localStorage.getItem('kr_theme') === 'dark') document.documentElement.classList.add('dark');</script>
 </head>
 <body class="bg-surface font-sans text-on-surface antialiased min-h-screen flex flex-col justify-between">
-  <header class="sticky top-0 w-full z-40 bg-surface/90 backdrop-blur-xl border-b border-surface-container">
-    <div class="h-16 max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
-          <span class="material-symbols-outlined text-[22px]">account_balance</span>
+  <header class="sticky top-0 w-full z-40 bg-surface/95 backdrop-blur-xl border-b border-surface-container">
+    <div class="h-16 max-w-6xl mx-auto px-4 sm:px-8 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm overflow-hidden shrink-0">
+          <img id="collegeLogoImg" src="/images/college-logo.png" alt="โลโก้วิทยาลัย" class="w-full h-full object-contain bg-white p-0.5 hidden"
+            onload="this.classList.remove('hidden'); document.getElementById('collegeLogoFallback').classList.add('hidden');"
+            onerror="this.classList.add('hidden'); document.getElementById('collegeLogoFallback').classList.remove('hidden');" />
+          <span id="collegeLogoFallback" class="material-symbols-outlined text-[22px]">account_balance</span>
         </div>
-        <div class="flex flex-col">
-          <span class="text-base font-bold text-primary leading-tight">ระบบบริหารจัดการ ขร.</span>
-          <span class="text-[11px] font-semibold text-secondary">Academic Governance &amp; Exam Eligibility Portal</span>
+        <div class="flex flex-col min-w-0">
+          <span id="collegeNameHeader" class="text-sm sm:text-base font-bold text-primary leading-tight truncate">วิทยาลัยอาชีวศึกษาฉะเชิงเทรา</span>
+          <span class="text-xs font-medium text-secondary truncate">ระบบติดตามเวลาเรียนและจัดการสิทธิ์สอบ (ขร.)</span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container text-primary text-xs font-semibold">
-          <span class="material-symbols-outlined text-sm">calendar_month</span> ภาคเรียนที่ 2/2567
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="loginTermBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-primary text-xs font-semibold">
+          <span class="material-symbols-outlined text-sm">calendar_month</span>
+          <span id="loginTermText">ภาคเรียนที่ 2/2567</span>
         </span>
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Online
-        </span>
+        <button type="button" onclick="KR.toggleTheme()" title="สลับโหมดสี (สว่าง/มืด)"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition">
+          <span id="themeIcon" class="material-symbols-outlined text-base">dark_mode</span>
+          <span id="themeLabel" class="hidden sm:inline">โหมดมืด</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <main class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-8 flex-1 flex items-center">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full items-start">
-      <!-- Left Hero Panel -->
-      <div class="lg:col-span-5 flex flex-col gap-5">
-        <div class="relative overflow-hidden bg-gradient-to-br from-primary via-primary-container to-[#264191] text-on-primary rounded-2xl p-7 shadow-xl">
+  <main class="w-full max-w-5xl mx-auto px-4 sm:px-8 py-8 sm:py-12 flex-1 flex items-center">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 w-full items-stretch">
+      <!-- Left Info Panel -->
+      <div class="lg:col-span-5 flex">
+        <div class="relative overflow-hidden bg-gradient-to-br from-primary via-primary-container to-[#264191] text-on-primary rounded-2xl p-6 sm:p-7 shadow-xl flex flex-col justify-between w-full">
           <div class="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
             <span class="material-symbols-outlined text-[180px]">fact_check</span>
           </div>
           <div class="relative z-10 flex flex-col gap-4">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 backdrop-blur-sm w-fit text-primary-fixed text-xs font-semibold">
-              <span class="material-symbols-outlined text-sm">verified_user</span>
-              Institutional Governance Portal
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-bold leading-snug">
-              ระบบกำกับติดตามเวลาเรียน<br />และจัดการสิทธิ์หมดสิทธิ์สอบ (ขร.)
-            </h1>
-            <p class="text-sm text-primary-fixed-dim leading-relaxed">
-              เชื่อมโยงกระบวนการเสนอติด ขร. การตรวจสอบโดยฝ่ายวิชาการ การแจ้งเตือนอาจารย์ที่ปรึกษาและนักศึกษา รวมถึงการยื่นคำร้องแก้ ขร. และปลดสิทธิ์สอบแบบครบวงจร
-            </p>
-            <div class="grid grid-cols-2 gap-3 pt-2">
-              <div class="bg-white/10 backdrop-blur-sm p-3.5 rounded-xl">
-                <span class="material-symbols-outlined text-primary-fixed">speed</span>
-                <div class="text-xs font-bold mt-1">Workflow ครบ 4 บทบาท</div>
-                <div class="text-[11px] text-primary-fixed-dim">ครู • วิชาการ • ที่ปรึกษา • นศ.</div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center overflow-hidden shrink-0">
+                <img id="heroLogoImg" src="/images/college-logo.png" alt="โลโก้วิทยาลัย" class="w-full h-full object-contain bg-white p-1 hidden"
+                  onload="this.classList.remove('hidden'); document.getElementById('heroLogoFallback').classList.add('hidden');"
+                  onerror="this.classList.add('hidden'); document.getElementById('heroLogoFallback').classList.remove('hidden');" />
+                <span id="heroLogoFallback" class="material-symbols-outlined text-2xl text-primary-fixed">school</span>
               </div>
-              <div class="bg-white/10 backdrop-blur-sm p-3.5 rounded-xl">
-                <span class="material-symbols-outlined text-primary-fixed">security</span>
-                <div class="text-xs font-bold mt-1">Audit Trail &amp; RBAC</div>
-                <div class="text-[11px] text-primary-fixed-dim">ยืนยันตัวตน JWT &amp; บันทึกประวัติ</div>
+              <div>
+                <div class="text-xs text-primary-fixed font-semibold">ระบบสารสนเทศงานทะเบียนและวัดผล</div>
+                <div id="collegeNameHero" class="text-sm font-bold text-white">วิทยาลัยอาชีวศึกษาฉะเชิงเทรา</div>
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Quick Demo Accounts Box -->
-        <div class="bg-surface-container-lowest border border-surface-container rounded-2xl p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-base">bolt</span> บัญชีทดสอบระบบ (คลิกเพื่อกรอกอัตโนมัติ)
-            </span>
-            <span class="text-[11px] text-secondary font-mono">รหัสผ่าน: Pass@1234</span>
+            <h1 class="text-xl sm:text-2xl font-bold leading-snug mt-1">
+              ระบบกำกับติดตามเวลาเรียน<br />และจัดการสิทธิ์สอบ (ขร.)
+            </h1>
+            <p class="text-sm text-primary-fixed leading-relaxed opacity-90">
+              เชื่อมโยงการแจ้งเตือนเวลาเรียน การพิจารณาอนุมัติสถานะ ขร. ของฝ่ายวิชาการ การดูแลของครูที่ปรึกษา และการยื่นคำร้องแก้ไขเวลาเรียนของนักศึกษาไว้ในระบบเดียว
+            </p>
           </div>
-          <div class="grid grid-cols-2 gap-2 text-left">
-            <button type="button" onclick="fillDemo('academic01')" class="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition text-left">
-              <div class="text-xs font-bold text-primary">ฝ่ายวิชาการ (Academic)</div>
-              <div class="text-[11px] text-secondary font-mono">academic01 • ดร.ภาวดี</div>
-            </button>
-            <button type="button" onclick="fillDemo('teacher01')" class="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition text-left">
-              <div class="text-xs font-bold text-primary">อาจารย์ผู้สอน (Teacher)</div>
-              <div class="text-[11px] text-secondary font-mono">teacher01 • อ.สมศักดิ์</div>
-            </button>
-            <button type="button" onclick="fillDemo('65301020042')" class="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition text-left">
-              <div class="text-xs font-bold text-primary">นักศึกษา (Student)</div>
-              <div class="text-[11px] text-secondary font-mono">65301020042 • ณัฐวุฒิ</div>
-            </button>
-            <button type="button" onclick="fillDemo('advisor01')" class="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition text-left">
-              <div class="text-xs font-bold text-primary">ครูที่ปรึกษา (Advisor)</div>
-              <div class="text-[11px] text-secondary font-mono">advisor01 • อ.สุภาพร</div>
-            </button>
+
+          <div class="relative z-10 grid grid-cols-2 gap-3 pt-6 mt-6 border-t border-white/15">
+            <div class="bg-white/10 backdrop-blur-sm p-3 rounded-xl">
+              <span class="material-symbols-outlined text-primary-fixed text-xl">policy</span>
+              <div class="text-xs font-bold mt-1">เกณฑ์เวลาเรียน</div>
+              <div class="text-xs text-primary-fixed opacity-90">ไม่น้อยกว่า 80%</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm p-3 rounded-xl">
+              <span class="material-symbols-outlined text-primary-fixed text-xl">groups</span>
+              <div class="text-xs font-bold mt-1">รองรับทุกบทบาท</div>
+              <div class="text-xs text-primary-fixed opacity-90">วิชาการ • ครู • ที่ปรึกษา • นศ.</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Right Auth Card -->
-      <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container p-6 sm:p-8">
+      <!-- Right Login Card -->
+      <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container p-6 sm:p-8 flex flex-col justify-center">
         <div class="mb-6">
           <h2 class="text-xl font-bold text-on-surface flex items-center gap-2">
             <span class="material-symbols-outlined text-primary">login</span>
-            เข้าสู่ระบบพอร์ทัลกลาง (Sign In)
+            เข้าสู่ระบบ
           </h2>
-          <p class="text-sm text-secondary mt-1">ระบบจะตรวจสอบสิทธิ์และนำท่านเข้าสู่หน้าจอตามบทบาทอัตโนมัติ</p>
+          <p class="text-sm text-secondary mt-1">กรอกรหัสประจำตัวและรหัสผ่านเพื่อเข้าใช้งานตามสิทธิ์ของท่าน</p>
         </div>
 
         <form id="loginForm" class="flex flex-col gap-5">
           <div>
             <label for="username" class="block text-sm font-semibold text-on-surface mb-1.5">
-              รหัสประจำตัว / ชื่อบัญชี (Username / Student ID)
+              รหัสประจำตัวนักศึกษา / ชื่อบัญชีผู้ใช้งาน
             </label>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3.5 top-3 text-secondary text-xl">badge</span>
               <input id="username" name="username" type="text" required autocomplete="username"
-                placeholder="เช่น academic01, teacher01, advisor01 หรือ 65301020042"
-                class="w-full h-12 pl-11 pr-4 rounded-xl bg-surface-container-low text-on-surface text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 transition" />
+                placeholder="กรอกรหัสประจำตัวหรือชื่อบัญชี"
+                class="w-full h-12 pl-11 pr-4 rounded-xl bg-surface-container-low border border-surface-container text-on-surface text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 transition" />
             </div>
           </div>
 
           <div>
             <label for="password" class="block text-sm font-semibold text-on-surface mb-1.5">
-              รหัสผ่าน (Password)
+              รหัสผ่าน
             </label>
             <div class="relative">
               <span class="material-symbols-outlined absolute left-3.5 top-3 text-secondary text-xl">lock</span>
               <input id="password" name="password" type="password" required autocomplete="current-password"
-                placeholder="กรอกรหัสผ่านบัญชีระบบ..."
-                class="w-full h-12 pl-11 pr-12 rounded-xl bg-surface-container-low text-on-surface text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 transition" />
-              <button type="button" onclick="togglePwd()" class="absolute right-3 top-3 text-secondary hover:text-on-surface">
+                placeholder="กรอกรหัสผ่าน"
+                class="w-full h-12 pl-11 pr-12 rounded-xl bg-surface-container-low border border-surface-container text-on-surface text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 transition" />
+              <button type="button" onclick="togglePwd()" aria-label="แสดงหรือซ่อนรหัสผ่าน" class="absolute right-3 top-3 text-secondary hover:text-on-surface">
                 <span id="eyeIcon" class="material-symbols-outlined text-xl">visibility</span>
               </button>
             </div>
           </div>
 
           <div id="errorBox" class="hidden p-3.5 rounded-xl bg-error-container text-on-error-container text-sm font-medium flex items-center gap-2">
-            <span class="material-symbols-outlined text-lg">error</span>
+            <span class="material-symbols-outlined text-lg shrink-0">error</span>
             <span id="errorText"></span>
           </div>
 
           <button id="loginBtn" type="submit"
-            class="w-full h-12 bg-primary hover:bg-primary-container text-on-primary font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            class="w-full h-12 bg-primary hover:bg-primary-container text-on-primary font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
             <span>เข้าสู่ระบบ</span>
             <span class="material-symbols-outlined text-xl">arrow_forward</span>
           </button>
         </form>
 
-        <div class="mt-8 pt-5 border-t border-surface-container grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-secondary">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-primary text-lg">verified</span>
-            <span>JWT HttpOnly Cookie</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-primary text-lg">policy</span>
-            <span>เกณฑ์เวลาเรียน ≥ 80%</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-primary text-lg">history_edu</span>
-            <span>Audit Trail ทุกขั้นตอน</span>
-          </div>
+        <div class="mt-6 pt-5 border-t border-surface-container flex items-center gap-2 text-xs text-secondary">
+          <span class="material-symbols-outlined text-primary text-lg shrink-0">help</span>
+          <span>หากลืมรหัสผ่านหรือพบปัญหาในการเข้าใช้งาน กรุณาติดต่อเจ้าหน้าที่งานทะเบียนและวัดผล ฝ่ายวิชาการ</span>
         </div>
       </div>
     </div>
   </main>
 
   <footer class="w-full bg-surface-container-low border-t border-surface-container py-4">
-    <div class="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-secondary">
-      <span>© 2567–2569 ระบบบริหารจัดการการขาดสิทธิ์สอบ (ขร.) สำนักส่งเสริมวิชาการและงานทะเบียน</span>
-      <span>REST API v1 • PostgreSQL • Role-Based Access Control</span>
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-secondary text-center sm:text-left">
+      <span id="collegeNameFooter">© วิทยาลัยอาชีวศึกษาฉะเชิงเทรา • ระบบบริหารจัดการผู้ไม่มีสิทธิ์สอบ (ขร.)</span>
+      <span>งานทะเบียนและวัดผล ฝ่ายวิชาการ</span>
     </div>
   </footer>
 
   <script src="/js/common.js"></script>
   <script>
+    KR.api('/public/branding').then((b) => {
+      if (b.college_name) {
+        document.title = `เข้าสู่ระบบ • ระบบบริหารจัดการ ขร. ${b.college_name}`;
+        document.getElementById('collegeNameHeader').textContent = b.college_name;
+        document.getElementById('collegeNameHero').textContent = b.college_name;
+        document.getElementById('collegeNameFooter').textContent = `© ${b.college_name} • ระบบบริหารจัดการผู้ไม่มีสิทธิ์สอบ (ขร.)`;
+      }
+      if (b.current_term) {
+        document.getElementById('loginTermText').textContent = `ภาคเรียนที่ ${b.current_term}`;
+      }
+      if (b.college_logo_url) {
+        document.getElementById('collegeLogoImg').src = b.college_logo_url;
+        document.getElementById('heroLogoImg').src = b.college_logo_url;
+      }
+    }).catch(() => {});
+
     // If already logged in, redirect to /app
     KR.api('/auth/me').then(() => { window.location.href = '/app'; }).catch(() => {});
-
-    function fillDemo(username) {
-      document.getElementById('username').value = username;
-      document.getElementById('password').value = 'Pass@1234';
-      document.getElementById('errorBox').classList.add('hidden');
-    }
 
     function togglePwd() {
       const inp = document.getElementById('password');
@@ -227,7 +229,7 @@
       const errText = document.getElementById('errorText');
       errBox.classList.add('hidden');
       btn.disabled = true;
-      btn.innerHTML = '<span>กำลังตรวจสอบตัวตน...</span>';
+      btn.innerHTML = '<span>กำลังตรวจสอบข้อมูล...</span>';
 
       try {
         await KR.api('/auth/login', {

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS users (
     parent_name VARCHAR(120),
     parent_phone VARCHAR(20),
     class_group VARCHAR(50),
+    avatar_url TEXT,
     advisor_id UUID REFERENCES users(id) ON DELETE SET NULL,
     department_id UUID REFERENCES departments(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -164,3 +165,16 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     ip_address VARCHAR(64),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- 10. System Settings (Branding & Term)
+CREATE TABLE IF NOT EXISTS system_settings (
+    key VARCHAR(64) PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+INSERT INTO system_settings (key, value) VALUES
+    ('college_name', 'วิทยาลัยอาชีวศึกษาฉะเชิงเทรา'),
+    ('college_logo_url', '/images/college-logo.png'),
+    ('current_term', '2/2567')
+ON CONFLICT (key) DO NOTHING;
