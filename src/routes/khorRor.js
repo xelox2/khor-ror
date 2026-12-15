@@ -72,10 +72,11 @@ router.get('/summary-stats', authenticate, async (req, res) => {
 
     const distRes = await query(
       `SELECT
-         COUNT(*) FILTER (WHERE reported_attendance_pct < 60)::int AS critical_under_60,
-         COUNT(*) FILTER (WHERE reported_attendance_pct >= 60 AND reported_attendance_pct < 75)::int AS mid_60_74,
-         COUNT(*) FILTER (WHERE reported_attendance_pct >= 75 AND reported_attendance_pct < 80)::int AS borderline_75_79
+         COUNT(*) FILTER (WHERE ce.attendance_pct < 60)::int AS critical_under_60,
+         COUNT(*) FILTER (WHERE ce.attendance_pct >= 60 AND ce.attendance_pct < 75)::int AS mid_60_74,
+         COUNT(*) FILTER (WHERE ce.attendance_pct >= 75 AND ce.attendance_pct < 80)::int AS borderline_75_79
        FROM khor_ror_requests kr
+       JOIN course_enrollments ce ON ce.id = kr.enrollment_id
        JOIN users stu ON stu.id = kr.student_id
        ${whereClause}`,
       params
@@ -137,7 +138,7 @@ router.get('/', authenticate, async (req, res) => {
     const result = await query(
       `SELECT
          kr.id, kr.request_code, kr.enrollment_id, kr.student_id, kr.teacher_id,
-         kr.reported_attendance_pct, kr.missed_periods, kr.teacher_remarks,
+         ce.attendance_pct AS reported_attendance_pct, ce.absent_periods AS missed_periods, kr.teacher_remarks,
          kr.status, kr.approved_by, kr.approved_at, kr.academic_notes,
          kr.created_at, kr.updated_at,
          stu.username AS student_code, stu.full_name AS student_name,
@@ -283,6 +284,8 @@ router.get('/:id', authenticate, async (req, res) => {
     const result = await query(
       `SELECT
          kr.*,
+         ce.attendance_pct AS reported_attendance_pct,
+         ce.absent_periods AS missed_periods,
          stu.username AS student_code, stu.full_name AS student_name, stu.class_group,
          stu.advisor_id, stu.phone_number AS student_phone,
          d.code AS department_code, d.name AS department_name,
@@ -346,7 +349,8 @@ router.patch('/:id/academic-review', authenticate, requireRole('academic'), asyn
     }
 
     const existing = await query(
-      `SELECT kr.*, stu.advisor_id, stu.full_name AS student_name, c.course_code, c.course_name
+      `SELECT kr.*, ce.attendance_pct AS reported_attendance_pct,
+              stu.advisor_id, stu.full_name AS student_name, c.course_code, c.course_name
        FROM khor_ror_requests kr
        JOIN users stu ON stu.id = kr.student_id
        JOIN course_enrollments ce ON ce.id = kr.enrollment_id

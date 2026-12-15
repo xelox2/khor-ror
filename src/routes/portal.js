@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const bcrypt = require('bcryptjs');
 const { query } = require('../db/pool');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { uploadDir } = require('../middleware/upload');
@@ -217,6 +218,76 @@ router.get('/files/:filename', authenticate, (req, res) => {
     return res.status(404).json({ error: 'ไม่พบไฟล์เอกสาร' });
   }
   res.sendFile(fullPath);
+});
+
+// GET /api/v1/admin/users [Academic] — ดึงรายชื่อผู้ใช้และครูที่ปรึกษาทั้งหมด
+router.get('/admin/users', authenticate, requireRole('academic'), async (_req, res) => {
+  try {
+    const usersRes = await query(
+      `SELECT u.id, u.username, u.full_name, u.email, u.role, u.phone_number,
+              u.class_group, u.parent_name, u.parent_phone, u.created_at,
+              d.code AS department_code, d.name AS department_name,
+              adv.full_name AS advisor_name
+       FROM users u
+       LEFT JOIN departments d ON d.id = u.department_id
+       LEFT JOIN users adv ON adv.id = u.advisor_id
+       ORDER BY u.role, u.username`
+    );
+    res.json({ users: usersRes.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'ไม่สามารถดึงรายชื่อผู้ใช้งานได้' });
+  }
+});
+
+// POST /api/v1/admin/users [Academic] — เพิ่มสมาชิกใหม่เข้าระบบ
+router.post('/admin/users', authenticate, requireRole('academic'), async (req, res) => {
+  try {
+    const {
+      username, password, full_name, email, role,
+      phone_number, class_group, parent_name, parent_phone,
+      department_id, advisor_id
+    } = req.body || {};
+
+    if (!username || !password || !full_name || !role) {
+      return res.status(400).json({ error: 'กรุณากรอกรหัสประจำตัว, รหัสผ่าน, ชื่อ-นามสกุล และบทบาทให้ครบถ้วน' });
+    }
+    if (!['student', 'teacher', 'advisor', 'academic'].includes(role)) {
+      return res.status(400).json({ error: 'บทบาทผู้ใช้งานไม่ถูกต้อง' });
+    }
+
+    const dup = await query('SELECT id FROM users WHERE username = $1', [String(username).trim()]);
+    if (dup.rows.length > 0) {
+      return res.status(400).json({ error: 'รหัสประจำตัว / Username นี้มีอยู่ในระบบแล้ว' });
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const ins = await query(
+      `INSERT INTO users (
+         username, password_hash, full_name, email, role,
+         phone_number, class_group, parent_name, parent_phone,
+         department_id, advisor_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id, username, full_name, role`,
+      [
+        String(username).trim(),
+        passwordHash,
+        full_name.trim(),
+        email || null,
+        role,
+        phone_number || null,
+        role === 'student' ? (class_group || null) : null,
+        role === 'student' ? (parent_name || null) : null,
+        role === 'student' ? (parent_phone || null) : null,
+        department_id || null,
+        role === 'student' ? (advisor_id || null) : null,
+      ]
+    );
+
+    res.status(201).json({ message: 'เพิ่มบัญชีผู้ใช้งานใหม่เรียบร้อยแล้ว', user: ins.rows[0] });
+  } catch (err) {
+    console.error('Create user error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้งาน' });
+  }
 });
 
 module.exports = router;

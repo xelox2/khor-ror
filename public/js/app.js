@@ -123,6 +123,7 @@ function buildNavigation() {
     academic: [
       { id: 'academic-overview', icon: 'dashboard', label: 'แดชบอร์ดฝ่ายวิชาการ & อนุมัติ ขร.' },
       { id: 'academic-clearance', icon: 'verified', label: 'อนุมัติปลด ขร. (ทะเบียนกลาง)' },
+      { id: 'academic-users', icon: 'person_add', label: 'จัดการผู้ใช้งาน / เพิ่มสมาชิก' },
     ],
     teacher: [
       { id: 'teacher-courses', icon: 'checklist', label: 'เช็คเวลาเรียน & เสนอติด ขร. (ขร.01)' },
@@ -165,6 +166,7 @@ async function navigateTo(viewId) {
   try {
     if (viewId === 'academic-overview') await renderAcademicOverview();
     else if (viewId === 'academic-clearance') await renderAcademicClearance();
+    else if (viewId === 'academic-users') await renderAcademicUsers();
     else if (viewId === 'teacher-courses') await renderTeacherCourses();
     else if (viewId === 'teacher-remedial') await renderTeacherRemedial();
     else if (viewId === 'student-dashboard') await renderStudentDashboard();
@@ -1082,6 +1084,142 @@ async function saveCounseling(e, studentId) {
     closeModal();
     KR.toast(res.message);
     renderAdvisorMonitoring();
+  } catch (err) {
+    KR.toast(err.message, 'error');
+  }
+}
+
+// ============================================================
+// ACADEMIC: USER MANAGEMENT (เพิ่มสมาชิกใหม่)
+// ============================================================
+async function renderAcademicUsers() {
+  document.getElementById('topTitle').textContent = 'ฝ่ายวิชาการ: จัดการผู้ใช้งานและเพิ่มสมาชิกใหม่';
+  const data = await KR.api('/admin/users');
+  const advisors = data.users.filter((u) => u.role === 'advisor');
+
+  document.getElementById('appMain').innerHTML = `
+    <div class="flex flex-col gap-6">
+      <div>
+        <h1 class="text-2xl font-bold text-on-surface">จัดการผู้ใช้งานระบบ &amp; เพิ่มสมาชิกใหม่</h1>
+        <p class="text-xs text-secondary mt-0.5">สร้างบัญชีเข้าใช้งานสำหรับนักศึกษา อาจารย์ผู้สอน ครูที่ปรึกษา และเจ้าหน้าที่ฝ่ายวิชาการ</p>
+      </div>
+
+      <!-- ฟอร์มเพิ่มสมาชิกใหม่ -->
+      <form onsubmit="submitNewUser(event)" class="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col gap-4">
+        <h2 class="text-sm font-bold text-primary flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-lg">person_add</span> เพิ่มบัญชีผู้ใช้งานใหม่
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label class="font-bold block mb-1">บทบาท (Role) *</label>
+            <select name="role" id="newUserRole" onchange="toggleStudentFields()" class="w-full p-2.5 rounded-xl bg-surface-container-low font-semibold">
+              <option value="student">นักศึกษา (Student)</option>
+              <option value="teacher">อาจารย์ผู้สอน (Teacher)</option>
+              <option value="advisor">ครูที่ปรึกษา (Advisor)</option>
+              <option value="academic">ฝ่ายวิชาการ (Academic)</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1">รหัสประจำตัว / Username *</label>
+            <input name="username" required placeholder="เช่น 66209010099 หรือ teacher03" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">รหัสผ่านเริ่มต้น *</label>
+            <input name="password" required value="Pass@1234" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">ชื่อ-นามสกุล *</label>
+            <input name="full_name" required placeholder="เช่น นายธนกฤต รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">สาขาวิชา / แผนก</label>
+            <select name="department_id" class="w-full p-2.5 rounded-xl bg-surface-container-low">
+              <option value="">-- ไม่ระบุ --</option>
+              ${state.departments.map((d) => `<option value="${d.id}">${KR.escapeHtml(d.name)} (${KR.escapeHtml(d.code)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1">เบอร์โทรศัพท์</label>
+            <input name="phone_number" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div class="student-only-field">
+            <label class="font-bold block mb-1">กลุ่มเรียน / ห้อง</label>
+            <input name="class_group" placeholder="เช่น ปวส.2/1" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div class="student-only-field">
+            <label class="font-bold block mb-1">ครูที่ปรึกษา</label>
+            <select name="advisor_id" class="w-full p-2.5 rounded-xl bg-surface-container-low">
+              <option value="">-- เลือกครูที่ปรึกษา --</option>
+              ${advisors.map((a) => `<option value="${a.id}">${KR.escapeHtml(a.full_name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="student-only-field">
+            <label class="font-bold block mb-1">ชื่อผู้ปกครอง</label>
+            <input name="parent_name" placeholder="เช่น นางสมศรี รักเรียน" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+          <div class="student-only-field">
+            <label class="font-bold block mb-1">เบอร์โทรผู้ปกครอง</label>
+            <input name="parent_phone" placeholder="08x-xxx-xxxx" class="w-full p-2.5 rounded-xl bg-surface-container-low" />
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-base">save</span> บันทึกเพิ่มสมาชิก
+          </button>
+        </div>
+      </form>
+
+      <!-- ตารางรายชื่อผู้ใช้งานทั้งหมด -->
+      <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-surface-container font-bold text-sm text-on-surface">
+          รายชื่อผู้ใช้งานทั้งหมดในระบบ (${data.users.length} บัญชี)
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-surface-container-low text-secondary uppercase text-[11px]">
+              <tr>
+                <th class="py-3 px-4">Username</th>
+                <th class="py-3 px-4">ชื่อ-นามสกุล</th>
+                <th class="py-3 px-4">บทบาท</th>
+                <th class="py-3 px-4">สาขาวิชา / กลุ่ม</th>
+                <th class="py-3 px-4">ครูที่ปรึกษา / ติดต่อ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-container">
+              ${data.users.map((u) => `
+                <tr class="hover:bg-surface-container-low/50">
+                  <td class="py-2.5 px-4 font-mono font-bold text-primary">${KR.escapeHtml(u.username)}</td>
+                  <td class="py-2.5 px-4 font-semibold">${KR.escapeHtml(u.full_name)}</td>
+                  <td class="py-2.5 px-4">${KR.roleLabel(u.role)}</td>
+                  <td class="py-2.5 px-4">${KR.escapeHtml(u.department_name || '-')} ${u.class_group ? `(${KR.escapeHtml(u.class_group)})` : ''}</td>
+                  <td class="py-2.5 px-4 text-secondary">${u.role === 'student' ? `ที่ปรึกษา: ${KR.escapeHtml(u.advisor_name || '-')}` : KR.escapeHtml(u.phone_number || '-')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleStudentFields() {
+  const isStudent = document.getElementById('newUserRole').value === 'student';
+  document.querySelectorAll('.student-only-field').forEach((el) => {
+    el.style.display = isStudent ? 'block' : 'none';
+  });
+}
+
+async function submitNewUser(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await KR.api('/admin/users', {
+      method: 'POST',
+      body: Object.fromEntries(fd.entries()),
+    });
+    KR.toast(res.message);
+    renderAcademicUsers();
   } catch (err) {
     KR.toast(err.message, 'error');
   }
